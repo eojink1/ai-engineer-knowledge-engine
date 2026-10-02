@@ -4,6 +4,7 @@ import asyncio
 import logging
 
 import httpx
+from tenacity import AsyncRetrying, RetryCallState, retry_if_exception, stop_after_attempt
 
 from app.core.structured_logging import get_logger, log_event, safe_url
 from app.ingestion.parsing import clean_html, entry_html, parse_article_page
@@ -22,40 +23,52 @@ async def get_with_retries(
     client: httpx.AsyncClient, url: str, *, run_id: str | None = None
 ) -> httpx.Response:
     """GET a URL, retrying timeouts, connection errors, and transient HTTP statuses."""
-    for attempt in range(1, FETCH_ATTEMPTS + 1):
-        http_status = None
-        exception_type = None
-        retry_after = None
-        try:
-            response = await client.get(url)
-        except httpx.TransportError as error:
-            if attempt == FETCH_ATTEMPTS:
-                raise
-            exception_type = type(error).__name__
-        else:
-            if response.status_code not in RETRYABLE_STATUS_CODES or attempt == FETCH_ATTEMPTS:
-                response.raise_for_status()
-                return response
-            http_status = response.status_code
-            retry_after = response.headers.get("Retry-After")
 
-        delay = retry_delay(attempt, retry_after)
+    def log_retry(state: RetryCallState) -> None:
+        error = state.outcome.exception()
         log_event(
             logger,
             "fetch_retry",
             level=logging.WARNING,
             run_id=run_id,
             url=safe_url(url),
-            attempt=attempt,
-            http_status=http_status,
-            exception_type=exception_type,
-            delay_ms=int(delay * 1000),
+            attempt=state.attempt_number,
+            http_status=_status(error),
+            exception_type=None if _status(error) else type(error).__name__,
+            delay_ms=int(state.next_action.sleep * 1000),
         )
-        await asyncio.sleep(delay)
+
+    async for attempt in AsyncRetrying(
+        stop=stop_after_attempt(FETCH_ATTEMPTS),
+        wait=_wait,
+        retry=retry_if_exception(_is_transient),
+        before_sleep=log_retry,
+        sleep=asyncio.sleep,
+        reraise=True,
+    ):
+        with attempt:
+            response = await client.get(url)
+            response.raise_for_status()
+            return response
     raise AssertionError("unreachable")
 
 
+def _status(error: BaseException | None) -> int | None:
+    return error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
+
+
+def _is_transient(error: BaseException) -> bool:
+    return isinstance(error, httpx.TransportError) or _status(error) in RETRYABLE_STATUS_CODES
+
+
+def _wait(state: RetryCallState) -> float:
+    error = state.outcome.exception()
+    retry_after = error.response.headers.get("Retry-After") if _status(error) else None
+    return retry_delay(state.attempt_number, retry_after)
+
+
 def retry_delay(attempt: int, retry_after: str | None) -> float:
+    """Exponential backoff, or the server's Retry-After seconds when given, capped."""
     delay = RETRY_BASE_DELAY_SECONDS * 2 ** (attempt - 1)
     if retry_after and retry_after.strip().isdigit():
         delay = float(retry_after.strip())
