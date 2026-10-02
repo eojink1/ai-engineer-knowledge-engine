@@ -70,7 +70,7 @@ class ArticleSummaryService:
             max_completion_tokens=450,
         )
         if self.usage and response.usage:
-            self.usage.record_chat(response.usage.prompt_tokens, response.usage.completion_tokens)
+            self.usage.record_chat(response.usage)
         output = response.choices[0].message.parsed
         if output is None:
             raise ValueError("Model returned no article summary.")

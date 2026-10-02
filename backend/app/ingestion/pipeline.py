@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 
 from app.core.embedding import EmbeddingService
 from app.core.model_usage import ModelUsage
-from app.core.settings import settings
 from app.core.structured_logging import get_logger, log_event, safe_url
 from app.db.models import CollectionSourceRun
 from app.ingestion.chunking import ChunkingService
@@ -54,7 +53,7 @@ class CollectionResult:
     chat_input_tokens: int = 0
     chat_output_tokens: int = 0
     embedding_tokens: int = 0
-    estimated_model_cost_usd: float | None = None
+    model_cost_usd: float | None = None
 
 
 class IngestionPipeline:
@@ -107,10 +106,7 @@ class IngestionPipeline:
             chat_input_tokens=self.usage.chat_input_tokens,
             chat_output_tokens=self.usage.chat_output_tokens,
             embedding_tokens=self.usage.embedding_tokens,
-            estimated_model_cost_usd=self.usage.estimated_cost_usd(
-                settings.chat_model,
-                settings.embedding_model,
-            ),
+            model_cost_usd=self.usage.cost_usd,
         )
 
     async def _collect_source(

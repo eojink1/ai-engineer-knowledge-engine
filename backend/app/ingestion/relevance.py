@@ -62,7 +62,7 @@ class ArticleRelevanceService:
             max_completion_tokens=260,
         )
         if self.usage and response.usage:
-            self.usage.record_chat(response.usage.prompt_tokens, response.usage.completion_tokens)
+            self.usage.record_chat(response.usage)
         output = response.choices[0].message.parsed
         reason = shorten(output.relevance_reason, 480) if output else ""
         if not reason:

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.llm import openai_client
 from app.core.settings import settings
-from app.core.model_usage import estimate_chat_cost_usd
+from app.core.model_usage import reported_cost
 from app.core.structured_logging import get_logger, log_event
 from app.schemas.ask import AnswerMetrics, AskRequest, AskResponse, Citation
 from app.schemas.search import SearchRequest
@@ -119,7 +119,7 @@ class AnswerService:
         prompt_tokens = usage.prompt_tokens if usage else context_tokens
         citation_ids, citation_warnings = self._citation_ids(answer, len(context_chunks))
 
-        estimated_cost_usd = self._estimate_cost(prompt_tokens, completion_tokens)
+        cost_usd = reported_cost(usage) if usage else None
         result = AskResponse(
             answer=answer,
             citations=[
@@ -141,7 +141,7 @@ class AnswerService:
                 total_ms=self._elapsed_ms(started),
                 context_tokens=context_tokens,
                 completion_tokens=completion_tokens,
-                estimated_cost_usd=estimated_cost_usd or 0,
+                estimated_cost_usd=cost_usd or 0,
             ),
             retrieval_warning=None,
             citation_warnings=citation_warnings,
@@ -153,7 +153,7 @@ class AnswerService:
             model=settings.chat_model,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
-            estimated_model_cost_usd=estimated_cost_usd,
+            model_cost_usd=cost_usd,
             retrieved_chunks=len(retrieval.results),
             context_chunks=len(context_chunks),
             citations=len(result.citations),
@@ -286,13 +286,6 @@ class AnswerService:
     def _count_tokens(self, text: str) -> int:
         encoding = tiktoken.get_encoding("cl100k_base")
         return len(encoding.encode(text))
-
-    def _estimate_cost(self, prompt_tokens: int, completion_tokens: int) -> float | None:
-        return estimate_chat_cost_usd(
-            settings.chat_model,
-            prompt_tokens,
-            completion_tokens,
-        )
 
     def _elapsed_ms(self, started: float) -> int:
         return int((time.perf_counter() - started) * 1000)

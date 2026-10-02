@@ -16,8 +16,5 @@ class EmbeddingService:
             input=texts,
         )
         if self.usage and response.usage:
-            input_tokens = getattr(response.usage, "prompt_tokens", None)
-            if input_tokens is None:
-                input_tokens = response.usage.total_tokens
-            self.usage.record_embedding(input_tokens)
+            self.usage.record_embedding(response.usage)
         return [item.embedding for item in response.data]

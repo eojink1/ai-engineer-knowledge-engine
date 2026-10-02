@@ -21,7 +21,7 @@ disabled because it duplicates request events and can include query strings.
 | `api_request_completed` | Method, path without query string, status, and duration |
 | `api_request_failed` | Safe exception type for an unhandled request failure |
 | `answer_generation_skipped` | Answer stopped because retrieval evidence was weak |
-| `answer_generated` | Model, token counts, estimated cost, retrieval/citation counts, and duration |
+| `answer_generated` | Model, token counts, reported cost, retrieval/citation counts, and duration |
 
 Questions, prompts, retrieved context, authorization headers, cookies, and response
 bodies are never event fields.
@@ -39,31 +39,23 @@ bodies are never event fields.
 | `relevance_classified` | Model, relevance tier, classification status, and agent focus |
 | `article_skipped` | Source slug, URL, and reason: `insufficient_source_detail` or `model_call_failed` (with exception type); retried next run |
 | `full_article_fetch_failed` | Source slug, URL, HTTP status, and exception type; the entry is skipped and retried next run |
-| `collection_completed` | Final status, counts, token usage, estimated cost, and duration |
+| `collection_completed` | Final status, counts, token usage, reported model cost, and duration |
 | `collection_skipped` | An overlapping run found the PostgreSQL advisory lock held |
 | `collection_failed` | The whole job failed before a normal result was available |
 
 `success` means every source completed, `partial_success` means at least one source
 completed and at least one failed, and `failed` means no source completed.
 
-## Model-cost estimates
+## Model costs
 
-Estimates use normal API token rates centralized in `app/core/model_usage.py`:
+Model calls go through OpenRouter, which returns the amount it charged for each call in
+`usage.cost`, for chat and embedding calls alike. `app/core/model_usage.py` sums those
+reported costs; there is no hand-kept price table. `collection_completed` logs the run total
+as `model_cost_usd`, and `answer_generated` logs each answer's cost.
 
-- `gpt-4.1-mini`: $0.40 per million input tokens and $1.60 per million output tokens.
-- `text-embedding-3-small`: $0.02 per million input tokens.
-
-These rates were verified against the official OpenAI model pages on August 3, 2026:
-
-- https://developers.openai.com/api/docs/models/gpt-4.1-mini
-- https://developers.openai.com/api/docs/models/text-embedding-3-small
-
-These are operational estimates, not billing records. Cached-token discounts, Batch
-API discounts, retries without a returned usage object, taxes, and future price changes
-can make the OpenAI invoice differ. An unrecognized model produces a null estimate
-rather than borrowing another model's rate in structured logs. The existing answer API
-keeps its numeric zero fallback for UI compatibility. Review the constants whenever a
-model is changed.
+The OpenAI API does not report a cost. If any call in a run lacks one, the run total is
+null rather than a partial sum. The answer API keeps its numeric zero fallback for UI
+compatibility.
 
 ## Sensitive-data policy
 
