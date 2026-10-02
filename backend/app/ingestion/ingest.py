@@ -221,9 +221,9 @@ class ArticleIngestor:
         article = self.summarizer.summarize(
             title=candidate.title,
             raw_text=candidate.raw_text,
-            organization=config["organization"],
-            tool=config["tool"],
-            source_type=config.get("source_type", "official-release"),
+            organization=config.organization,
+            tool=config.tool,
+            source_type=config.source_type,
             default_topic=candidate.default_topic,
             default_event_types=candidate.default_event_types,
         )

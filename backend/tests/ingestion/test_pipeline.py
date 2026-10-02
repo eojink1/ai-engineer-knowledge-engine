@@ -8,6 +8,7 @@ from app.db.models import CollectionSourceRun
 from app.ingestion import fetch
 from app.ingestion.ingest import ArticleIngestor
 from app.ingestion.pipeline import IngestionPipeline
+from tests.factories import make_source
 from tests.fakes import MustNotRun
 
 
@@ -40,8 +41,8 @@ def test_collection_records_success_and_failure_for_one_run(monkeypatch) -> None
     result = asyncio.run(
         collector.collect(
             [
-                {"slug": "working", "feed_url": "https://example.com/feed", "source_kind": "rss"},
-                {"slug": "broken", "feed_url": "https://example.com/broken", "source_kind": "rss"},
+                make_source(slug="working", feed_url="https://example.com/feed", source_kind="rss"),
+                make_source(slug="broken", feed_url="https://example.com/broken", source_kind="rss"),
             ],
             max_items_per_source=1,
             run_id="test-run",

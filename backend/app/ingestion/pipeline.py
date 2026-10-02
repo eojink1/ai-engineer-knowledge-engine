@@ -117,7 +117,7 @@ class IngestionPipeline:
         self, client: httpx.AsyncClient, config: SourceConfig, max_items: int
     ) -> dict[str, int] | None:
         """Ingest one source and record its run; None when the source failed."""
-        source_slug = config["slug"]
+        source_slug = config.slug
         started_at = utc_now()
         started = time.perf_counter()
         counts = dict.fromkeys(SOURCE_COUNT_KEYS, 0)
@@ -167,13 +167,13 @@ class IngestionPipeline:
 
     async def _matching_entries(self, client: httpx.AsyncClient, config: SourceConfig):
         """Yield the source's entries that pass its filters, with full articles fetched."""
-        source_slug = config["slug"]
-        is_listing = config.get("source_kind") == "html_listing"
-        response = await get_with_retries(client, config["feed_url"], run_id=self.run_id)
+        source_slug = config.slug
+        is_listing = config.source_kind == "html_listing"
+        response = await get_with_retries(client, config.feed_url, run_id=self.run_id)
         for entry in source_entries(config, response.text, response.content):
             if is_listing:
                 entry = await fetch_full_article(client, config, entry, run_id=self.run_id)
-            if config.get("require_published_date") and not entry_datetime(entry):
+            if config.require_published_date and not entry_datetime(entry):
                 log_event(
                     logger,
                     "source_entry_skipped",
@@ -186,7 +186,7 @@ class IngestionPipeline:
                 continue
             if not matches_config(config, entry):
                 continue
-            if config.get("fetch_full_article") and not is_listing:
+            if config.fetch_full_article and not is_listing:
                 try:
                     entry = await fetch_full_article(client, config, entry, run_id=self.run_id)
                 except (httpx.HTTPError, ValueError) as error:

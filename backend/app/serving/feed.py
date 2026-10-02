@@ -16,13 +16,12 @@ from app.schemas.updates import (
 from app.serving.visibility import visible_article_clause
 from app.sources import (
     configured_sources,
-    source_attribute,
+    get_source,
     source_slugs_with,
 )
 
 
 DEFAULT_TOPIC = "developer-tools"  # shown for an article stored without a topic
-DEFAULT_SOURCE_TYPE = "official-release"
 
 
 class FeedService:
@@ -62,7 +61,7 @@ class FeedService:
             stmt = stmt.where(Document.event_types.overlap(event_types))
         if source_types:
             stmt = stmt.where(
-                Document.source_name.in_(source_slugs_with("source_type", source_types, DEFAULT_SOURCE_TYPE))
+                Document.source_name.in_(source_slugs_with("source_type", source_types))
             )
         documents = list(self.db.scalars(stmt).all())
         enabled_sources = configured_sources()
@@ -91,13 +90,13 @@ class FeedService:
             stats=DashboardStats(
                 total_updates=len(documents),
                 source_count=len({document.source_name for document in documents}),
-                tool_count=len({self._source(document, "tool") for document in documents}),
+                tool_count=len({get_source(document.source_name).tool for document in documents}),
                 topic_count=len({self._topic(document) for document in documents}),
                 latest_published_at=self._utc(max(published_dates)) if published_dates else None,
             ),
             facets=UpdateFacets(
-                sources=sorted(source["slug"] for source in enabled_sources),
-                tools=sorted({source["tool"] for source in enabled_sources}),
+                sources=sorted(source.slug for source in enabled_sources),
+                tools=sorted({source.tool for source in enabled_sources}),
                 categories=sorted({self._topic(document) for document in all_updates}),
                 event_types=sorted(
                     {
@@ -106,7 +105,7 @@ class FeedService:
                         for event_type in document.event_types or []
                     }
                 ),
-                source_types=sorted({self._source_type(document) for document in all_updates}),
+                source_types=sorted({get_source(document.source_name).source_type for document in all_updates}),
             ),
             limit=limit,
             offset=offset,
@@ -126,27 +125,26 @@ class FeedService:
         published_at = self._aware(document.published_at) if document.published_at else now
         age_days = max(0.0, (now - published_at).total_seconds() / 86400)
         freshness = math.exp(-age_days / 21)
-        credibility = float(source_attribute(document.source_name, "credibility_weight", 1.0))
         detail = min(len(document.raw_text) / 4000, 1.0)
         return round(
-            (0.45 * credibility)
-            + (0.45 * freshness)
-            + (0.10 * detail),
+            (0.8 * freshness)
+            + (0.2 * detail),
             4,
         )
 
     def _to_item(self, document: Document, now: datetime) -> UpdateItem:
         excerpt = article_excerpt(document.title, document.raw_text)
+        source = get_source(document.source_name)
         return UpdateItem(
             id=str(document.id),
             title=document.title,
             url=document.url,
             source_name=document.source_name,
-            organization=self._source(document, "organization"),
-            tool=self._source(document, "tool"),
+            organization=source.organization,
+            tool=source.tool,
             primary_topic=self._topic(document),
             event_types=list(document.event_types or []),
-            source_type=self._source_type(document),
+            source_type=source.source_type,
             relevance_tier=document.relevance_tier,
             relevance_reason=document.relevance_reason or "",
             excerpt=excerpt,
@@ -161,12 +159,6 @@ class FeedService:
 
     def _topic(self, document: Document) -> str:
         return document.primary_topic or DEFAULT_TOPIC
-
-    def _source(self, document: Document, key: str) -> str:
-        return str(source_attribute(document.source_name, key) or "unknown")
-
-    def _source_type(self, document: Document) -> str:
-        return str(source_attribute(document.source_name, "source_type", DEFAULT_SOURCE_TYPE))
 
     def _utc(self, value: datetime | None) -> datetime | None:
         return self._aware(value) if value else None

@@ -40,7 +40,7 @@ stored article is kept.
 ## Ranking and retrieval
 
 ```text
-importance = 45% source credibility + 45% freshness + 10% content detail
+importance = 80% freshness + 20% content detail
 freshness  = exp(-age_days / 21)
 
 retrieval  = 60% vector relevance + 25% keyword relevance + 15% recency

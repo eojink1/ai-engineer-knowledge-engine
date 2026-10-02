@@ -13,7 +13,7 @@ Sources are assigned one of two quality tiers:
 - `primary`: first-party releases, changelogs, product news, research, and engineering posts
 - `curated`: publications selected for consistent technical synthesis and editorial judgment
 
-Primary sources use a credibility weight of `1.0` by default. Curated analysis is weighted below original evidence and is visibly labeled in the feed.
+Curated analysis is visibly labeled in the feed.
 
 ## Configured Sources
 

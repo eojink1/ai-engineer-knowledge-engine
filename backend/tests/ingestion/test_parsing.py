@@ -1,16 +1,17 @@
 from app.domain import article_excerpt
 from app.ingestion.parsing import entry_datetime, html_listing_entries, matches_config
+from tests.factories import make_source
 
 
 def test_feed_filtering_uses_title_and_body() -> None:
-    config = {"include_terms": ["agent", "inference"]}
+    config = make_source(include_terms=["agent", "inference"])
 
     assert matches_config(config, {"title": "New inference runtime", "summary": ""})
     assert not matches_config(config, {"title": "Cloud billing update", "summary": ""})
 
 
 def test_feed_filtering_uses_term_boundaries() -> None:
-    config = {"include_terms": ["ai"]}
+    config = make_source(include_terms=["ai"])
 
     assert matches_config(config, {"title": "New AI model", "summary": ""})
     assert not matches_config(
@@ -20,11 +21,11 @@ def test_feed_filtering_uses_term_boundaries() -> None:
 
 
 def test_html_listing_adapter_deduplicates_and_resolves_links() -> None:
-    config = {
-        "feed_url": "https://example.com/news",
-        "homepage_url": "https://example.com/news",
-        "link_pattern": r"^/news/[^/]+$",
-    }
+    config = make_source(
+        feed_url="https://example.com/news",
+        homepage_url="https://example.com/news",
+        link_pattern=r"^/news/[^/]+$",
+    )
     html = """
     <main>
       <a href="/news/model-release">Jul 21, 2026 New model release</a>
@@ -46,7 +47,7 @@ def test_html_listing_adapter_deduplicates_and_resolves_links() -> None:
 
 
 def test_source_filter_can_skip_quote_and_event_posts() -> None:
-    config = {"exclude_title_prefixes": ["Quoting"], "exclude_tags": ["events"]}
+    config = make_source(exclude_title_prefixes=["Quoting"], exclude_tags=["events"])
 
     assert not matches_config(
         config, {"title": "Quoting an agent engineer", "summary": "Useful details"}

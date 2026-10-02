@@ -5,6 +5,8 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
+from app.sources import SourceConfig
+
 DEFAULT_FETCHED_AT = datetime(2026, 7, 22, 12, 0, 0)
 
 
@@ -51,4 +53,21 @@ def make_chunk(content: str, index: int = 0) -> SimpleNamespace:
         embedding=[0.1, 0.2],
         token_count=max(1, len(content.split())),
         content_hash=hashlib.sha256(content.encode("utf-8")).hexdigest(),
+    )
+
+
+def make_source(**overrides) -> SourceConfig:
+    """A minimal valid RSS source; override any option."""
+    return SourceConfig(
+        **{
+            "slug": "example-source",
+            "name": "Example Source",
+            "organization": "Example",
+            "tool": "Example Tool",
+            "homepage_url": "https://example.com",
+            "feed_url": "https://example.com/feed",
+            "source_kind": "rss",
+            "default_primary_topic": "agentic-generative-ai",
+            **overrides,
+        }
     )

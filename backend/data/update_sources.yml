@@ -12,7 +12,6 @@ sources:
     content_selector: .text-rich-text-v2-blog-post
     fetch_full_article: true
     minimum_full_article_characters: 500
-    credibility_weight: 1.0
     include_terms: [agent, langgraph, langchain, langsmith, evaluation, evals, observability, mcp, context, memory, retrieval, rag, deployment, tool]
   - slug: microsoft-foundry
     name: Microsoft Foundry Blog
@@ -27,7 +26,6 @@ sources:
     fetch_full_article: true
     content_selector: main
     minimum_full_article_characters: 500
-    credibility_weight: 1.0
     include_terms: [agent, agent service, agent framework, agentic, mcp, toolbox, retrieval, evaluation, deployment, safety, memory, orchestration, tool]
   - slug: google-developers
     name: Google Developers Blog
@@ -42,7 +40,6 @@ sources:
     fetch_full_article: true
     content_selector: .blocks-container
     minimum_full_article_characters: 500
-    credibility_weight: 1.0
     include_terms: [ai, gemini, agent, model, machine learning, mcp]
   - slug: github-changelog
     name: GitHub Changelog
@@ -54,7 +51,6 @@ sources:
     default_event_types: [release-update]
     feed_url: https://github.blog/changelog/feed/
     homepage_url: https://github.blog/changelog/
-    credibility_weight: 1.0
     include_terms: [copilot, agent, model, mcp, ai]
   - slug: aws-machine-learning
     name: AWS Machine Learning Blog
@@ -66,7 +62,6 @@ sources:
     default_event_types: [analysis]
     feed_url: https://aws.amazon.com/blogs/machine-learning/feed/
     homepage_url: https://aws.amazon.com/blogs/machine-learning/
-    credibility_weight: 0.95
     include_terms: [generative ai, bedrock, agent, llm, model, inference, rag, sagemaker]
   - slug: anthropic-engineering
     name: Anthropic Engineering
@@ -83,7 +78,6 @@ sources:
     date_selector: "[class*='HeroEngineering'][class*='__date']"
     minimum_full_article_characters: 500
     require_published_date: true
-    credibility_weight: 1.0
     include_terms: [agent, agents, agentic, claude code, mcp, tool, harness, eval, context, memory]
   - slug: mcp-blog
     name: Model Context Protocol Blog
@@ -98,7 +92,6 @@ sources:
     fetch_full_article: true
     content_selector: article
     minimum_full_article_characters: 500
-    credibility_weight: 1.0
   - slug: letta-blog
     name: Letta Blog
     organization: Letta
@@ -113,7 +106,6 @@ sources:
     content_selector: article
     minimum_full_article_characters: 500
     require_published_date: true
-    credibility_weight: 1.0
     include_terms: [agent, agents, agentic, letta, memory, context, harness, tool, eval]
   - slug: crewai-blog
     name: CrewAI Blog
@@ -128,7 +120,6 @@ sources:
     fetch_full_article: true
     content_selector: .gh-content
     minimum_full_article_characters: 500
-    credibility_weight: 0.95
     include_terms: [agent, agents, agentic, crewai, orchestration, tool, mcp]
   - slug: simon-agentic-engineering
     name: Simon Willison Agentic Engineering
@@ -143,6 +134,5 @@ sources:
     fetch_full_article: true
     content_selector: .entryPage
     minimum_full_article_characters: 500
-    credibility_weight: 0.9
     exclude_title_prefixes: [Quoting]
     exclude_tags: [events]

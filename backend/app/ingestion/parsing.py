@@ -18,7 +18,7 @@ ALWAYS_REMOVED_SELECTORS = ("script", "style", "noscript", "nav", "footer", "for
 
 def source_entries(config: SourceConfig, text: str, content: bytes) -> list[dict]:
     """Entries from a source's feed or HTML listing page."""
-    if config.get("source_kind") == "html_listing":
+    if config.source_kind == "html_listing":
         return html_listing_entries(config, text)
 
     feed = feedparser.parse(content)
@@ -28,8 +28,8 @@ def source_entries(config: SourceConfig, text: str, content: bytes) -> list[dict
 
 
 def html_listing_entries(config: SourceConfig, html: str) -> list[dict]:
-    pattern = re.compile(config["link_pattern"])
-    base_url = config.get("homepage_url") or config["feed_url"]
+    pattern = re.compile(config.link_pattern)
+    base_url = config.homepage_url or config.feed_url
     entries: list[dict] = []
     seen_urls: set[str] = set()
     soup = BeautifulSoup(html, "html.parser")
@@ -59,19 +59,19 @@ def html_listing_entries(config: SourceConfig, html: str) -> list[dict]:
 def parse_article_page(config: SourceConfig, entry: dict, html: str, final_url: str) -> dict:
     """Replace an entry's content with the full article page, or raise ValueError."""
     soup = BeautifulSoup(html, "html.parser")
-    content = soup.select_one(config.get("content_selector", "main")) or soup.body or soup
+    content = soup.select_one(config.content_selector) or soup.body or soup
     for element in content.select(", ".join(ALWAYS_REMOVED_SELECTORS)):
         element.decompose()
 
     content_text = " ".join(content.get_text(" ", strip=True).split())
-    minimum_characters = int(config.get("minimum_full_article_characters", 500))
+    minimum_characters = config.minimum_full_article_characters
     if len(content_text) < minimum_characters or any(
         marker in content_text.lower() for marker in BLOCKED_PAGE_MARKERS
     ):
         raise ValueError(f"Full article extraction produced only {len(content_text)} characters")
 
     article_published = _page_published_value(soup, content)
-    date_element = soup.select_one(config["date_selector"]) if config.get("date_selector") else None
+    date_element = soup.select_one(config.date_selector) if config.date_selector else None
     if not article_published and date_element:
         article_published = date_from_text(date_element.get_text(" ", strip=True))
     published = article_published or entry.get("published")
@@ -93,7 +93,7 @@ def parse_article_page(config: SourceConfig, entry: dict, html: str, final_url: 
 def _article_title(config: SourceConfig, entry: dict, soup: BeautifulSoup, content) -> str:
     # Listing pages link with short anchor text, so they take the article's heading;
     # feeds already carry the publisher's title.
-    is_listing = config.get("source_kind") == "html_listing"
+    is_listing = config.source_kind == "html_listing"
     heading = content.select_one("h1")
     if is_listing and heading is None:
         heading = soup.select_one("h1")
@@ -112,16 +112,16 @@ def matches_config(config: SourceConfig, entry) -> bool:
     title = str(entry.get("title") or "").strip().lower()
     if any(
         title.startswith(str(prefix).strip().lower())
-        for prefix in config.get("exclude_title_prefixes", [])
+        for prefix in config.exclude_title_prefixes
     ):
         return False
-    excluded_tags = {str(tag).strip().lower() for tag in config.get("exclude_tags", [])}
+    excluded_tags = {str(tag).strip().lower() for tag in config.exclude_tags}
     if any(
         str(tag.get("term") or "").strip().lower() in excluded_tags
         for tag in entry.get("tags", [])
     ):
         return False
-    include_terms = [str(term).lower() for term in config.get("include_terms", [])]
+    include_terms = [str(term).lower() for term in config.include_terms]
     if not include_terms:
         return True
     value = " ".join([title, clean_html(entry_html(entry))]).lower()

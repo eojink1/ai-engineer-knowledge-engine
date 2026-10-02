@@ -64,8 +64,8 @@ Some high-quality publishers do not expose RSS or Atom. The collector supports t
 ## 013: Store Article Data In Typed Columns
 
 Every stored article field is a typed, constrained `documents` column; there is no
-free-form metadata object. Source attributes such as organization, tool, source type,
-and credibility live only in `update_sources.yml` and are joined by `source_name`.
+free-form metadata object. Source attributes such as organization, tool, and source
+type live only in `update_sources.yml` and are joined by `source_name`.
 Values derivable from stored text, such as the card excerpt, are computed when served.
 Per-attempt diagnostics and classifier audit details are structured log events, not
 row data. A single `extraction_status` describes the stored text. Sources cannot opt in to

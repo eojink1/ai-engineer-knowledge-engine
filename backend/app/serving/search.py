@@ -12,7 +12,7 @@ from app.schemas.search import RetrievedChunk, RetrievalMetrics, SearchRequest, 
 from app.core.embedding import EmbeddingService
 from app.serving.visibility import visible_article_clause
 from app.sources import (
-    source_attribute,
+    get_source,
     source_slugs_with,
 )
 
@@ -302,7 +302,7 @@ class SearchService:
             combined_score=round(candidate.combined_score, 4),
             recency_score=round(candidate.recency_score, 4),
             published_at=candidate.document.published_at,
-            tool=source_attribute(candidate.document.source_name, "tool"),
+            tool=get_source(candidate.document.source_name).tool,
             event_types=list(candidate.document.event_types or []),
             relevance_tier=candidate.document.relevance_tier,
         )
@@ -324,7 +324,7 @@ class SearchService:
         if request.source_types:
             stmt = stmt.where(
                 Document.source_name.in_(
-                    source_slugs_with("source_type", request.source_types, "official-release")
+                    source_slugs_with("source_type", request.source_types)
                 )
             )
         if request.published_after:

@@ -6,6 +6,7 @@ import pytest
 
 from app.ingestion.pipeline import CollectionResult
 from scripts import collect_updates
+from tests.factories import make_source
 
 
 def events(output: str) -> list[dict]:
@@ -25,7 +26,7 @@ def install_runner_fakes(monkeypatch, result: CollectionResult) -> None:
             return result
 
     monkeypatch.setattr(collect_updates, "collector_run_lock", acquired_lock)
-    monkeypatch.setattr(collect_updates, "load_sources", lambda _slugs: [{"slug": "source"}])
+    monkeypatch.setattr(collect_updates, "load_sources", lambda _slugs: [make_source(slug="source")])
     monkeypatch.setattr(collect_updates, "SessionLocal", lambda: nullcontext(object()))
     monkeypatch.setattr(collect_updates, "IngestionPipeline", FakeCollector)
 

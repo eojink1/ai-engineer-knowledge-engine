@@ -98,10 +98,8 @@ export function AboutView({
               outside the current MVP.
             </p>
             <dl className="ranking-table">
-              <div><dt>Source credibility</dt><dd>40%</dd></div>
-              <div><dt>Freshness</dt><dd>40%</dd></div>
-              <div><dt>Content detail</dt><dd>10%</dd></div>
-              <div><dt>Maturity</dt><dd>10%</dd></div>
+              <div><dt>Freshness</dt><dd>80%</dd></div>
+              <div><dt>Content detail</dt><dd>20%</dd></div>
             </dl>
           </section>
 

@@ -10,21 +10,22 @@ from app.ingestion.ingest import ArticleIngestor
 from app.ingestion.relevance import RELEVANCE_POLICY_VERSION, RelevanceDecision
 from app.ingestion.summary import ArticleSummary
 from tests.fakes import FakeDatabase, MustNotRun, make_ingestor
+from tests.factories import make_source
 
-AGENT_SOURCE = {
-    "organization": "Example",
-    "tool": "Agent SDK",
-    "default_primary_topic": "agentic-generative-ai",
-    "source_type": "official-engineering-blog",
-    "default_event_types": ["guide"],
-}
-OPENAI_SOURCE = {
-    "organization": "OpenAI",
-    "tool": "OpenAI",
-    "default_primary_topic": "models-apis",
-    "source_type": "official-product-news",
-    "default_event_types": ["product-release"],
-}
+AGENT_SOURCE = make_source(
+    organization="Example",
+    tool="Agent SDK",
+    default_primary_topic="agentic-generative-ai",
+    source_type="official-engineering-blog",
+    default_event_types=["guide"],
+)
+OPENAI_SOURCE = make_source(
+    organization="OpenAI",
+    tool="OpenAI",
+    default_primary_topic="models-apis",
+    source_type="official-product-news",
+    default_event_types=["product-release"],
+)
 TITLE = "Build reliable agents"
 DETAILED_BODY = " ".join(
     [

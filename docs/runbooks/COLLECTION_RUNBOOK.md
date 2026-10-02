@@ -17,7 +17,7 @@ Update sources live in:
 backend/data/update_sources.yml
 ```
 
-Each entry requires a unique slug, tool, organization, default primary topic, source type, feed URL, homepage URL, and credibility weight. Broad feeds can define `include_terms`. HTML sources whose article
+Each entry requires a unique slug, tool, organization, default primary topic, source type, feed URL, and homepage URL. Broad feeds can define `include_terms`. HTML sources whose article
 pages keep the publication date outside the content selector can set `date_selector`. Remove retired sources from the registry after their stored data is cleaned up.
 
 ## Collect Once
@@ -96,7 +96,7 @@ Every stored article field is a typed `documents` column:
 | `primary_topic`, `event_types` | Taxonomy labels |
 | `display_headline`, `summary`, `why_it_matters`, `key_points`, `summary_generated_by` | The generated article card and its generator |
 
-Source attributes (`organization`, `tool`, `source_type`, `credibility_weight`) are
+Source attributes (`organization`, `tool`, `source_type`) are
 read from `update_sources.yml` by `source_name` and are not copied into rows. The card
 excerpt is derived from `raw_text` when an article is served.
 
