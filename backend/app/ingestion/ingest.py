@@ -51,7 +51,6 @@ class ArticleIngestor:
         candidate = prepare_candidate(source_slug, config, entry, now=utc_now())
         decision = evaluate_ingestion_candidate(
             content_detail=candidate.content_detail,
-            extraction_status=candidate.extraction_status,
             event_types=candidate.provisional_events,
         )
         existing = find_existing_article(self.db, candidate)

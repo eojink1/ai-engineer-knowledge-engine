@@ -21,7 +21,7 @@ from app.core.structured_logging import get_logger, log_event, safe_url
 from app.db.models import CollectionSourceRun
 from app.ingestion.chunking import ChunkingService
 from app.ingestion.ingest import ArticleIngestor, utc_now
-from app.ingestion.fetch import failed_fetch_entry, fetch_full_article, get_with_retries
+from app.ingestion.fetch import fetch_full_article, get_with_retries
 from app.ingestion.parsing import entry_datetime, matches_config, source_entries
 from app.ingestion.relevance import (
     ArticleRelevanceService,
@@ -172,7 +172,9 @@ class IngestionPipeline:
         response = await get_with_retries(client, config.feed_url, run_id=self.run_id)
         for entry in source_entries(config, response.text, response.content):
             if is_listing:
-                entry = await fetch_full_article(client, config, entry, run_id=self.run_id)
+                entry = await self._full_article(client, config, entry)
+                if entry is None:
+                    continue
             if config.require_published_date and not entry_datetime(entry):
                 log_event(
                     logger,
@@ -187,22 +189,33 @@ class IngestionPipeline:
             if not matches_config(config, entry):
                 continue
             if config.fetch_full_article and not is_listing:
-                try:
-                    entry = await fetch_full_article(client, config, entry, run_id=self.run_id)
-                except (httpx.HTTPError, ValueError) as error:
-                    entry = failed_fetch_entry(entry, error)
-                    log_event(
-                        logger,
-                        "full_article_fetch_failed",
-                        level=logging.WARNING,
-                        run_id=self.run_id,
-                        source_slug=source_slug,
-                        url=safe_url(entry.get("link")),
-                        http_status=entry["_full_article_fetch_http_status"],
-                        error_code=entry["_full_article_fetch_error_code"],
-                        exception_type=type(error).__name__,
-                    )
+                entry = await self._full_article(client, config, entry)
+                if entry is None:
+                    continue
             yield entry
+
+    async def _full_article(
+        self, client: httpx.AsyncClient, config: SourceConfig, entry: dict
+    ) -> dict | None:
+        """The entry with its full article page, or None to skip it until the next run."""
+        try:
+            return await fetch_full_article(client, config, entry, run_id=self.run_id)
+        except (httpx.HTTPError, ValueError) as error:
+            log_event(
+                logger,
+                "full_article_fetch_failed",
+                level=logging.WARNING,
+                run_id=self.run_id,
+                source_slug=config.slug,
+                url=safe_url(entry.get("link")),
+                http_status=(
+                    error.response.status_code
+                    if isinstance(error, httpx.HTTPStatusError)
+                    else None
+                ),
+                exception_type=type(error).__name__,
+            )
+            return None
 
     def _record_source_run(self, source_slug: str, started_at: datetime, **fields) -> None:
         self.db.add(

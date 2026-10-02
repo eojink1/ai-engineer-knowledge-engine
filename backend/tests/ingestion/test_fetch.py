@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app.ingestion import fetch
-from app.ingestion.fetch import failed_fetch_entry, fetch_full_article, get_with_retries
+from app.ingestion.fetch import fetch_full_article, get_with_retries
 from app.ingestion.parsing import entry_datetime
 from tests.factories import make_source
 
@@ -92,38 +92,6 @@ def test_listing_hydration_uses_article_title_but_feed_hydration_keeps_feed_titl
             return await fetch_full_article(client, make_source(source_kind="atom", content_selector=".entryPage"), entry)
 
     assert asyncio.run(hydrate_without_article_heading())["title"] == "Listing title"
-
-
-def test_forbidden_article_fetch_becomes_structured_feed_excerpt_fallback() -> None:
-    request = httpx.Request("GET", "https://example.com/article")
-    response = httpx.Response(403, request=request)
-    with pytest.raises(httpx.HTTPStatusError) as caught:
-        response.raise_for_status()
-
-    result = failed_fetch_entry(
-        {
-            "title": "Feed title",
-            "link": str(request.url),
-            "summary": "A short but usable feed excerpt.",
-        },
-        caught.value,
-    )
-
-    assert result["_extraction_status"] == "feed_excerpt_only"
-    assert result["_full_article_fetch_http_status"] == 403
-    assert result["_full_article_fetch_error_code"] == "http_forbidden"
-
-
-def test_incomplete_article_without_excerpt_becomes_title_only() -> None:
-
-    result = failed_fetch_entry(
-        {"title": "Feed title", "link": "https://example.com/article"},
-        ValueError("Full article extraction produced only 20 characters"),
-    )
-
-    assert result["_extraction_status"] == "title_only"
-    assert result["_full_article_fetch_http_status"] is None
-    assert result["_full_article_fetch_error_code"] == "content_incomplete"
 
 
 def test_full_article_hydration_rejects_challenge_page() -> None:

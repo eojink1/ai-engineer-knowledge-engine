@@ -164,8 +164,6 @@ def test_new_sparse_feed_excerpt_is_quarantined_without_card_or_embeddings() -> 
         "title": "Sparse announcement",
         "link": "https://example.com/sparse-announcement/",
         "summary": "A short feed excerpt.",
-        "_extraction_status": "feed_excerpt_only",
-        "_full_article_fetch_error_code": "http_forbidden",
     }
 
     status, chunks = make_ingestor(db).ingest("openai-news", OPENAI_SOURCE, entry)
@@ -173,7 +171,7 @@ def test_new_sparse_feed_excerpt_is_quarantined_without_card_or_embeddings() -> 
     assert (status, chunks) == ("quarantined", 0)
     assert len(db.added) == 1
     assert db.document.ingestion_status == QUARANTINED
-    assert db.document.extraction_status == "feed_excerpt_only"
+    assert db.document.extraction_status == "source_entry"
     assert db.document.summary is None
 
 
@@ -243,7 +241,7 @@ def test_relevance_excluded_article_gets_an_excerpt_card_without_summary_or_embe
 # Refreshes that must not make an article worse -----------------------------
 
 
-def test_failed_refresh_does_not_replace_an_existing_published_article(caplog) -> None:
+def test_sparse_refresh_does_not_replace_an_existing_full_article(caplog) -> None:
     existing = SimpleNamespace(
         raw_text="Release\n\nA complete article that was previously published.",
         content_hash="existing-content-hash",
@@ -255,7 +253,6 @@ def test_failed_refresh_does_not_replace_an_existing_published_article(caplog) -
         "title": "Release",
         "link": "https://example.com/release",
         "summary": "Short excerpt.",
-        "_extraction_status": "feed_excerpt_only",
     }
 
     status, chunks = make_ingestor(FakeDatabase(existing)).ingest("openai-news", OPENAI_SOURCE, entry)
@@ -270,7 +267,7 @@ def test_failed_refresh_does_not_replace_an_existing_published_article(caplog) -
         if getattr(record, "event", None) == "stored_article_retained"
     )
     assert retained["attempt_status"] == QUARANTINED
-    assert retained["failure_codes"] == ["article_hydration_failed", "insufficient_source_detail"]
+    assert retained["failure_codes"] == ["insufficient_source_detail"]
 
 
 def test_failed_reclassification_keeps_the_existing_good_article(caplog) -> None:

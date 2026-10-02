@@ -7,7 +7,7 @@ import httpx
 from tenacity import AsyncRetrying, RetryCallState, retry_if_exception, stop_after_attempt
 
 from app.core.structured_logging import get_logger, log_event, safe_url
-from app.ingestion.parsing import clean_html, entry_html, parse_article_page
+from app.ingestion.parsing import parse_article_page
 from app.sources import SourceConfig
 
 
@@ -81,33 +81,3 @@ async def fetch_full_article(
     """Fetch an entry's article page and replace its content with the full text."""
     response = await get_with_retries(client, entry["link"], run_id=run_id)
     return parse_article_page(config, entry, response.text, str(response.url))
-
-
-def failed_fetch_entry(entry: dict, error: Exception) -> dict:
-    """Keep the feed's own text when the full-article fetch fails, with an error code."""
-    feed_text = clean_html(entry_html(entry)).strip()
-    extraction_status = "feed_excerpt_only" if feed_text else "title_only"
-
-    http_status = None
-    if isinstance(error, httpx.HTTPStatusError):
-        http_status = error.response.status_code
-
-    if http_status == 403:
-        error_code = "http_forbidden"
-    elif http_status == 404:
-        error_code = "http_not_found"
-    elif http_status is not None:
-        error_code = "http_error"
-    elif isinstance(error, httpx.RequestError):
-        error_code = "network_error"
-    elif isinstance(error, ValueError):
-        error_code = "content_incomplete"
-    else:
-        error_code = "unknown_error"
-
-    return {
-        **entry,
-        "_extraction_status": extraction_status,
-        "_full_article_fetch_http_status": http_status,
-        "_full_article_fetch_error_code": error_code,
-    }
