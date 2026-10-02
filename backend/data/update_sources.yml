@@ -54,7 +54,6 @@ sources:
     feed_url: https://www.anthropic.com/engineering
     link_pattern: ^/engineering/[^/]+$
     content_selector: main article
-    date_selector: "[class*='HeroEngineering'][class*='__date']"
     require_published_date: true
     include_terms: [agent, agents, agentic, claude code, mcp, tool, harness, eval, context, memory]
   - slug: mcp-blog

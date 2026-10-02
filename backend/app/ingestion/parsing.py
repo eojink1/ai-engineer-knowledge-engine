@@ -1,6 +1,5 @@
 """Turn feeds, listing pages, and article pages into entries. No network access."""
 
-import json
 import re
 from datetime import datetime, timezone
 from time import struct_time
@@ -8,6 +7,8 @@ from urllib.parse import urljoin, urlparse
 
 import feedparser
 from bs4 import BeautifulSoup
+from htmldate import find_date
+from markdownify import markdownify
 
 from app.sources import SourceConfig
 
@@ -66,13 +67,9 @@ def parse_article_page(config: SourceConfig, entry: dict, html: str, final_url: 
     if not content_text or any(marker in content_text.lower() for marker in BLOCKED_PAGE_MARKERS):
         raise ValueError("Full article extraction found no text or a blocked page")
 
-    article_published = _page_published_value(soup, content)
-    date_element = soup.select_one(config.date_selector) if config.date_selector else None
-    if not article_published and date_element:
-        article_published = date_from_text(date_element.get_text(" ", strip=True))
+    # Meta tags, JSON-LD, <time> elements, then dates in the page text.
+    article_published = find_date(html, original_date=True) or ""
     published = article_published or entry.get("published")
-    if not published:
-        published = date_from_text(content.get_text(" ", strip=True)[:500])
 
     return {
         **entry,
@@ -139,8 +136,14 @@ def entry_html(entry) -> str:
 
 
 def clean_html(value: str) -> str:
-    soup = BeautifulSoup(value, "html.parser")
-    return "\n".join(line.strip() for line in soup.get_text("\n").splitlines() if line.strip())
+    """HTML as Markdown text, keeping paragraphs, lists, headings, and code blocks.
+
+    Paragraphs are separated by a blank line, which the chunker splits on. Links and
+    images are reduced to their text.
+    """
+    text = markdownify(value, heading_style="ATX", strip=["a", "img"])
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def entry_datetime(entry) -> datetime | None:
@@ -162,50 +165,6 @@ def entry_datetime(entry) -> datetime | None:
                 except ValueError:
                     continue
     return None
-
-
-def _page_published_value(soup: BeautifulSoup, content) -> str:
-    meta_selectors = (
-        'meta[property="article:published_time"]',
-        'meta[name="datePublished"]',
-        'meta[itemprop="datePublished"]',
-        'meta[name="date"]',
-    )
-    for selector in meta_selectors:
-        element = soup.select_one(selector)
-        if element and element.get("content"):
-            return str(element["content"])
-
-    for element in soup.select('script[type="application/ld+json"]'):
-        try:
-            payload = json.loads(element.string or element.get_text())
-        except (TypeError, ValueError, json.JSONDecodeError):
-            continue
-        published = _json_ld_value(payload, "datePublished")
-        if published:
-            return published
-
-    time_element = content.select_one("time[datetime]") or soup.select_one("time[datetime]")
-    if time_element and time_element.get("datetime"):
-        return str(time_element["datetime"])
-    return ""
-
-
-def _json_ld_value(value, key: str) -> str:
-    if isinstance(value, dict):
-        candidate = value.get(key)
-        if candidate:
-            return str(candidate)
-        for nested in value.values():
-            result = _json_ld_value(nested, key)
-            if result:
-                return result
-    elif isinstance(value, list):
-        for nested in value:
-            result = _json_ld_value(nested, key)
-            if result:
-                return result
-    return ""
 
 
 def date_from_text(value: str) -> str:

@@ -221,7 +221,7 @@ def test_retry_delay_is_capped() -> None:
     )
 
 
-def test_date_selector_supplies_date_outside_article_content() -> None:
+def test_page_date_outside_article_content_is_found() -> None:
     html = """
     <html><body><main>
       <section><p class="Hero__date">May 25, 2026</p></section>
@@ -232,7 +232,6 @@ def test_date_selector_supplies_date_outside_article_content() -> None:
     config = make_source(
         source_kind="html_listing",
         content_selector="main article",
-        date_selector="[class*='__date']",
     )
 
     async def hydrate() -> dict:

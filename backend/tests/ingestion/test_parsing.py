@@ -1,5 +1,5 @@
 from app.domain import article_excerpt
-from app.ingestion.parsing import entry_datetime, html_listing_entries, matches_config
+from app.ingestion.parsing import clean_html, entry_datetime, html_listing_entries, matches_config
 from tests.factories import make_source
 
 
@@ -75,3 +75,18 @@ def test_excerpt_is_derived_from_body_after_title() -> None:
     assert long_excerpt == article_excerpt("T", "T\n\n" + "word " * 300)
     assert len(long_excerpt) <= 422
     assert long_excerpt.endswith("...")
+
+
+def test_clean_html_keeps_paragraphs_lists_and_code() -> None:
+    html = """
+    <h2>Setup</h2><p>First <a href="/x">paragraph</a>.</p><p>Second paragraph.</p>
+    <ul><li>Rate limits apply</li><li>Admins set limits</li></ul>
+    <pre><code>print("hi")</code></pre><img src="a.png" alt="diagram">
+    """
+
+    text = clean_html(html)
+
+    assert text.split("\n\n")[:3] == ["## Setup", "First paragraph.", "Second paragraph."]
+    assert "* Rate limits apply\n* Admins set limits" in text
+    assert '```\nprint("hi")\n```' in text
+    assert "](" not in text and "diagram" not in text

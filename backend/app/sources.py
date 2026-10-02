@@ -37,7 +37,6 @@ class SourceConfig(BaseModel):
     # Full-article fetching and extraction
     fetch_full_article: bool = False
     content_selector: str = "main"
-    date_selector: str | None = None
 
 
 @lru_cache(maxsize=1)
