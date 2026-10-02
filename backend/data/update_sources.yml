@@ -1,48 +1,34 @@
 sources:
   - slug: langchain-blog
-    name: LangChain Blog
     organization: LangChain
     tool: LangChain
     default_primary_topic: agentic-generative-ai
     source_kind: rss
     source_type: official-engineering-blog
-    default_event_types: [analysis]
     feed_url: https://www.langchain.com/blog/rss.xml
-    homepage_url: https://www.langchain.com/blog
     content_selector: .text-rich-text-v2-blog-post
     fetch_full_article: true
-    minimum_full_article_characters: 500
     include_terms: [agent, langgraph, langchain, langsmith, evaluation, evals, observability, mcp, context, memory, retrieval, rag, deployment, tool]
   - slug: microsoft-foundry
-    name: Microsoft Foundry Blog
     organization: Microsoft
     tool: Microsoft Foundry
     default_primary_topic: ai-products-engineering-infrastructure
     source_kind: rss
     source_type: official-engineering-blog
-    default_event_types: [analysis]
     feed_url: https://devblogs.microsoft.com/foundry/feed/
-    homepage_url: https://devblogs.microsoft.com/foundry/
     fetch_full_article: true
-    content_selector: main
-    minimum_full_article_characters: 500
     include_terms: [agent, agent service, agent framework, agentic, mcp, toolbox, retrieval, evaluation, deployment, safety, memory, orchestration, tool]
   - slug: google-developers
-    name: Google Developers Blog
     organization: Google
     tool: Google AI
     default_primary_topic: ai-products-engineering-infrastructure
     source_kind: rss
     source_type: official-engineering-blog
-    default_event_types: [analysis]
     feed_url: https://developers.googleblog.com/feeds/posts/default?alt=rss
-    homepage_url: https://developers.googleblog.com/
     fetch_full_article: true
     content_selector: .blocks-container
-    minimum_full_article_characters: 500
     include_terms: [ai, gemini, agent, model, machine learning, mcp]
   - slug: github-changelog
-    name: GitHub Changelog
     organization: GitHub
     tool: GitHub Copilot
     default_primary_topic: ai-products-engineering-infrastructure
@@ -50,37 +36,28 @@ sources:
     source_type: official-changelog
     default_event_types: [release-update]
     feed_url: https://github.blog/changelog/feed/
-    homepage_url: https://github.blog/changelog/
     include_terms: [copilot, agent, model, mcp, ai]
   - slug: aws-machine-learning
-    name: AWS Machine Learning Blog
     organization: Amazon Web Services
     tool: AWS AI
     default_primary_topic: ai-products-engineering-infrastructure
     source_kind: rss
     source_type: official-engineering-blog
-    default_event_types: [analysis]
     feed_url: https://aws.amazon.com/blogs/machine-learning/feed/
-    homepage_url: https://aws.amazon.com/blogs/machine-learning/
     include_terms: [generative ai, bedrock, agent, llm, model, inference, rag, sagemaker]
   - slug: anthropic-engineering
-    name: Anthropic Engineering
     organization: Anthropic
     tool: Claude
     default_primary_topic: agentic-generative-ai
     source_kind: html_listing
     source_type: official-engineering-blog
-    default_event_types: [analysis]
     feed_url: https://www.anthropic.com/engineering
-    homepage_url: https://www.anthropic.com/engineering
     link_pattern: ^/engineering/[^/]+$
     content_selector: main article
     date_selector: "[class*='HeroEngineering'][class*='__date']"
-    minimum_full_article_characters: 500
     require_published_date: true
     include_terms: [agent, agents, agentic, claude code, mcp, tool, harness, eval, context, memory]
   - slug: mcp-blog
-    name: Model Context Protocol Blog
     organization: Model Context Protocol
     tool: MCP
     default_primary_topic: agentic-generative-ai
@@ -88,51 +65,37 @@ sources:
     source_type: official-engineering-blog
     default_event_types: [release-update]
     feed_url: https://blog.modelcontextprotocol.io/index.xml
-    homepage_url: https://blog.modelcontextprotocol.io/
     fetch_full_article: true
     content_selector: article
-    minimum_full_article_characters: 500
   - slug: letta-blog
-    name: Letta Blog
     organization: Letta
     tool: Letta
     default_primary_topic: agentic-generative-ai
     source_kind: html_listing
     source_type: official-engineering-blog
-    default_event_types: [analysis]
     feed_url: https://www.letta.com/blog/
-    homepage_url: https://www.letta.com/blog/
     link_pattern: ^/blog/[^/]+/?$
     content_selector: article
-    minimum_full_article_characters: 500
     require_published_date: true
     include_terms: [agent, agents, agentic, letta, memory, context, harness, tool, eval]
   - slug: crewai-blog
-    name: CrewAI Blog
     organization: CrewAI
     tool: CrewAI
     default_primary_topic: agentic-generative-ai
     source_kind: rss
     source_type: official-engineering-blog
-    default_event_types: [analysis]
     feed_url: https://blog.crewai.com/rss/
-    homepage_url: https://blog.crewai.com/
     fetch_full_article: true
     content_selector: .gh-content
-    minimum_full_article_characters: 500
     include_terms: [agent, agents, agentic, crewai, orchestration, tool, mcp]
   - slug: simon-agentic-engineering
-    name: Simon Willison Agentic Engineering
     organization: Simon Willison
     tool: Coding Agents
     default_primary_topic: agentic-generative-ai
     source_kind: atom
     source_type: editorial-analysis
-    default_event_types: [analysis]
     feed_url: https://simonwillison.net/tags/agentic-engineering.atom
-    homepage_url: https://simonwillison.net/tags/agentic-engineering/
     fetch_full_article: true
     content_selector: .entryPage
-    minimum_full_article_characters: 500
     exclude_title_prefixes: [Quoting]
     exclude_tags: [events]

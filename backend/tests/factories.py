@@ -61,10 +61,8 @@ def make_source(**overrides) -> SourceConfig:
     return SourceConfig(
         **{
             "slug": "example-source",
-            "name": "Example Source",
             "organization": "Example",
             "tool": "Example Tool",
-            "homepage_url": "https://example.com",
             "feed_url": "https://example.com/feed",
             "source_kind": "rss",
             "default_primary_topic": "agentic-generative-ai",

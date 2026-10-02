@@ -18,10 +18,8 @@ class SourceConfig(BaseModel):
 
     # Identity and display
     slug: str
-    name: str
     organization: str
     tool: str
-    homepage_url: str
     feed_url: str
     # What the source is and how much to trust it
     source_kind: Literal["rss", "atom", "html_listing"]
@@ -40,7 +38,6 @@ class SourceConfig(BaseModel):
     fetch_full_article: bool = False
     content_selector: str = "main"
     date_selector: str | None = None
-    minimum_full_article_characters: int = 500
 
 
 @lru_cache(maxsize=1)

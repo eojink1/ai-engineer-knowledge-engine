@@ -17,7 +17,7 @@ Update sources live in:
 backend/data/update_sources.yml
 ```
 
-Each entry requires a unique slug, tool, organization, default primary topic, source type, feed URL, and homepage URL. Broad feeds can define `include_terms`. HTML sources whose article
+Each entry requires a unique slug, tool, organization, default primary topic, source type, and feed URL. Broad feeds can define `include_terms`. HTML sources whose article
 pages keep the publication date outside the content selector can set `date_selector`. Remove retired sources from the registry after their stored data is cleaned up.
 
 ## Collect Once

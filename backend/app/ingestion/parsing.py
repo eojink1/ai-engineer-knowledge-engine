@@ -29,14 +29,13 @@ def source_entries(config: SourceConfig, text: str, content: bytes) -> list[dict
 
 def html_listing_entries(config: SourceConfig, html: str) -> list[dict]:
     pattern = re.compile(config.link_pattern)
-    base_url = config.homepage_url or config.feed_url
     entries: list[dict] = []
     seen_urls: set[str] = set()
     soup = BeautifulSoup(html, "html.parser")
 
     for anchor in soup.select("a[href]"):
         href = str(anchor.get("href") or "").strip()
-        absolute_url = urljoin(base_url, href)
+        absolute_url = urljoin(config.feed_url, href)
         path = urlparse(absolute_url).path
         if not href or not pattern.search(path) or absolute_url in seen_urls:
             continue
@@ -64,11 +63,8 @@ def parse_article_page(config: SourceConfig, entry: dict, html: str, final_url: 
         element.decompose()
 
     content_text = " ".join(content.get_text(" ", strip=True).split())
-    minimum_characters = config.minimum_full_article_characters
-    if len(content_text) < minimum_characters or any(
-        marker in content_text.lower() for marker in BLOCKED_PAGE_MARKERS
-    ):
-        raise ValueError(f"Full article extraction produced only {len(content_text)} characters")
+    if not content_text or any(marker in content_text.lower() for marker in BLOCKED_PAGE_MARKERS):
+        raise ValueError("Full article extraction found no text or a blocked page")
 
     article_published = _page_published_value(soup, content)
     date_element = soup.select_one(config.date_selector) if config.date_selector else None

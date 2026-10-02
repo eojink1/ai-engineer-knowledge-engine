@@ -23,7 +23,6 @@ def test_feed_filtering_uses_term_boundaries() -> None:
 def test_html_listing_adapter_deduplicates_and_resolves_links() -> None:
     config = make_source(
         feed_url="https://example.com/news",
-        homepage_url="https://example.com/news",
         link_pattern=r"^/news/[^/]+$",
     )
     html = """
