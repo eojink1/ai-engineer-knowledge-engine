@@ -35,14 +35,9 @@ class Document(Base):
         Index("documents_primary_topic_idx", "primary_topic"),
         Index(
             "documents_feed_scope_idx",
-            "ingestion_status",
             "relevance_tier",
             "source_name",
             literal_column("published_at DESC"),
-        ),
-        CheckConstraint(
-            "ingestion_status IN ('published', 'quarantined')",
-            name="ck_documents_ingestion_status",
         ),
         # feed_excerpt_only and title_only are no longer written (failed fetches are skipped).
         # Drop them in a migration once re-collection leaves no row using them.
@@ -74,9 +69,6 @@ class Document(Base):
         DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), server_default=func.now()
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime)
-    ingestion_status: Mapped[str] = mapped_column(
-        String(32), default="published", server_default="published"
-    )
     extraction_status: Mapped[str] = mapped_column(
         String(32), default="source_entry", server_default="source_entry"
     )
@@ -115,7 +107,7 @@ class CollectionSourceRun(Base):
     updates_created: Mapped[int] = mapped_column(Integer, default=0)
     updates_changed: Mapped[int] = mapped_column(Integer, default=0)
     updates_unchanged: Mapped[int] = mapped_column(Integer, default=0)
-    updates_quarantined: Mapped[int] = mapped_column(Integer, default=0)
+    updates_skipped: Mapped[int] = mapped_column(Integer, default=0)
     chunks_written: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text)
 

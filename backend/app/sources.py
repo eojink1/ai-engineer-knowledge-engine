@@ -24,9 +24,6 @@ class SourceConfig(BaseModel):
     # What the source is and how much to trust it
     source_kind: Literal["rss", "atom", "html_listing"]
     source_type: str = "official-release"  # official-engineering-blog, official-changelog, ...
-    # Taxonomy defaults, used only when classification has no better evidence
-    default_primary_topic: str
-    default_event_types: list[str] = ["analysis"]
     # Which entries to keep
     include_terms: list[str] = []
     exclude_title_prefixes: list[str] = []

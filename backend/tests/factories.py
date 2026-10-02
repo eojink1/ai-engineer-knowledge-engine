@@ -28,7 +28,6 @@ def make_article(**overrides) -> SimpleNamespace:
         "content_hash": hashlib.sha256(raw_text.encode("utf-8")).hexdigest(),
         "fetched_at": fetched_at,
         "published_at": fetched_at - timedelta(days=1),
-        "ingestion_status": "published",
         "extraction_status": "full_article",
         "relevance_tier": "core",
         "relevance_reason": None,
@@ -65,7 +64,6 @@ def make_source(**overrides) -> SourceConfig:
             "tool": "Example Tool",
             "feed_url": "https://example.com/feed",
             "source_kind": "rss",
-            "default_primary_topic": "agentic-generative-ai",
             **overrides,
         }
     )

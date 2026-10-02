@@ -17,7 +17,7 @@ Update sources live in:
 backend/data/update_sources.yml
 ```
 
-Each entry requires a unique slug, tool, organization, default primary topic, source type, and feed URL. Broad feeds can define `include_terms`. HTML sources whose article
+Each entry requires a unique slug, tool, organization, source kind, and feed URL. Broad feeds can define `include_terms`. HTML sources whose article
 pages keep the publication date outside the content selector can set `date_selector`. Remove retired sources from the registry after their stored data is cleaned up.
 
 ## Collect Once
@@ -48,32 +48,26 @@ The collector:
    connection errors, and HTTP 408, 429, 500, 502, 503, or 504. Each retry is logged
    as `fetch_retry`; other HTTP errors fail immediately.
 4. Applies configured relevance filters.
-5. Extracts source text and publication time. When configured full-article fetching
-   fails, it retains the source-entry excerpt and logs `full_article_fetch_failed`
-   rather than treating the whole collection as failed. Entries skipped for a missing
-   required publication date are logged as `source_entry_skipped`.
-6. Applies the deterministic publication gate. Title-only extraction and ordinary
-   sparse records are stored as `quarantined`. Failed full-article hydration is also
-   quarantined unless the source explicitly permits its official feed excerpt as
-   dashboard-only evidence. Sparse `alert` records may publish when extraction
-   itself succeeded.
-7. Generates a structured article summary and taxonomy only for new or changed
-   content eligible for RAG. Quarantined candidates are not summarized, chunked,
-   embedded, shown in the feed, or returned by retrieval. Approved official feed
-   excerpts use the source description directly, appear in the dashboard, and skip
-   summarization, chunks, embeddings, and RAG.
-8. Upserts by normalized URL, canonical URL, or matching source/title/content hash.
-   Tracking parameters and equivalent default ports do not create new records.
-9. Preserves a previously published article when a later fetch is quarantined and
-   logs the attempt as `stored_article_retained`.
-10. Skips summarization and embeddings when published content is unchanged.
-11. Replaces original-text chunks and embeddings when published content changes.
-12. Records collection time, per-source quarantine counts, and source errors.
+5. Extracts source text and publication time. When a full-article fetch fails, the
+   entry is skipped and logged as `full_article_fetch_failed`; the next run retries it.
+   Entries skipped for a missing required publication date are logged as
+   `source_entry_skipped`.
+6. Skips entries with too little text (`article_skipped`,
+   `insufficient_source_detail`). Nothing is stored for them.
+7. Refreshes only the dates of an article whose content is unchanged and already
+   classified under the current relevance policy; no model calls are made.
+8. Otherwise classifies relevance. An excluded article is stored with a card built from
+   its source excerpt and is never summarized, embedded, shown, or searched. Any other
+   article is summarized, chunked, and embedded.
+9. Runs every model call before writing. If one fails, the entry is skipped
+   (`article_skipped`, `model_call_failed`) and a stored version stays untouched.
+10. Upserts by normalized URL, canonical URL, or matching source/title/content hash.
+    Tracking parameters and equivalent default ports do not create new records.
+11. Records collection time, per-source created/changed/unchanged/skipped counts, and
+    source errors.
 
 Taxonomy v2 uses the same model request as summary generation. Its strict response
 schema permits one of six broad `primary_topic` values and exactly one broad event.
-Source defaults are fallbacks, not automatically attached labels. Deterministic
-fallbacks follow the same constraints, and `topic_tags` is stored as an empty list.
 
 The lock is held on a dedicated database connection for the whole run, so commits
 inside the collector do not release it. A normal completion unlocks explicitly; a
@@ -89,10 +83,9 @@ Every stored article field is a typed `documents` column:
 
 | Columns | Purpose |
 |---|---|
-| `ingestion_status` | `published` when eligible for a user-facing surface or `quarantined` when retained only for diagnosis |
-| `extraction_status` | `full_article`, `source_entry`, `feed_excerpt_only`, or `title_only` |
+| `extraction_status` | `full_article` or `source_entry` |
 | `relevance_tier`, `relevance_reason` | `core`, `contextual`, or `excluded`, with an evidence-based explanation |
-| `relevance_policy_version` | The relevance policy that produced the tier; an empty tier means classification failed and is retried next run |
+| `relevance_policy_version` | The relevance policy that produced the tier; an article from an older policy is reprocessed |
 | `primary_topic`, `event_types` | Taxonomy labels |
 | `display_headline`, `summary`, `why_it_matters`, `key_points`, `summary_generated_by` | The generated article card and its generator |
 
@@ -102,11 +95,8 @@ excerpt is derived from `raw_text` when an article is served.
 
 Per-attempt diagnostics are log events, not stored data. A failed full-page fetch logs
 `full_article_fetch_failed` with the source slug, URL without query string, HTTP status,
-and a controlled `error_code` such as `http_forbidden`, `http_not_found`, `http_error`,
-`network_error`, or `content_incomplete`. A quarantined candidate logs
-`article_quarantined` with its failure codes, such as `article_hydration_failed`,
-`title_only_source`, or `insufficient_source_detail`. Each relevance decision logs
-`relevance_classified` with the model, tier, and agent focus.
+and exception type. A skipped entry logs `article_skipped` with its reason. Each
+relevance decision logs `relevance_classified` with the model, tier, and agent focus.
 
 ## Run Continuously
 
@@ -123,7 +113,7 @@ for collection.
 
 ```bash
 docker compose exec postgres psql -U postgres -d knowledge_engine \
-  -c "SELECT source_name, ingestion_status, relevance_tier, count(*) FROM documents GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;"
+  -c "SELECT source_name, relevance_tier, count(*) FROM documents GROUP BY 1, 2 ORDER BY 1, 2;"
 ```
 
 Check collector health:
@@ -133,10 +123,5 @@ docker compose exec postgres psql -U postgres -d knowledge_engine \
   -c "SELECT run_id, source_slug, finished_at, status, matched_items, updates_created, error FROM collection_source_runs ORDER BY finished_at DESC LIMIT 20;"
 ```
 
-Review the quarantine without exposing it to retrieval (failure codes are in the
-`article_quarantined` log events):
-
-```bash
-docker compose exec postgres psql -U postgres -d knowledge_engine \
-  -c "SELECT source_name, extraction_status, count(*) FROM documents WHERE ingestion_status = 'quarantined' GROUP BY 1, 2 ORDER BY 1, 2;"
-```
+Skipped entries are not stored; find them in the `article_skipped` and
+`full_article_fetch_failed` log events.

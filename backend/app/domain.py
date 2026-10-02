@@ -4,10 +4,6 @@ Pure definitions only: no database, model, or network imports, so any layer can 
 them without depending on another layer.
 """
 
-# Publication status of a stored article
-PUBLISHED = "published"
-QUARANTINED = "quarantined"
-
 # Relevance routing; the feed and search show core articles unless asked for more
 RELEVANCE_TIERS = ("core", "contextual", "excluded")
 

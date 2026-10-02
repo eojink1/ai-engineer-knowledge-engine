@@ -69,5 +69,7 @@ type live only in `update_sources.yml` and are joined by `source_name`.
 Values derivable from stored text, such as the card excerpt, are computed when served.
 Per-attempt diagnostics and classifier audit details are structured log events, not
 row data. A single `extraction_status` describes the stored text. Sources cannot opt in to
-publishing a feed excerpt: an article whose page cannot be fetched is quarantined.
+publishing a feed excerpt. Ingestion stores only fully processed articles: an entry whose
+page cannot be fetched, whose text is too short, or whose model calls fail is skipped and
+retried on the next run, rather than stored in a quarantined state.
 Write-only columns (`relevance_status`, `taxonomy_policy_version`) were dropped.

@@ -4,28 +4,17 @@ import hashlib
 import uuid
 from types import SimpleNamespace
 
+import pytest
+from openai import OpenAIError
+
 from app.db.models import Chunk, Document
-from app.domain import PUBLISHED, QUARANTINED
 from app.ingestion.ingest import ArticleIngestor
 from app.ingestion.relevance import RELEVANCE_POLICY_VERSION, RelevanceDecision
 from app.ingestion.summary import ArticleSummary
-from tests.fakes import FakeDatabase, MustNotRun, make_ingestor
 from tests.factories import make_source
+from tests.fakes import FakeDatabase, MustNotRun, make_ingestor
 
-AGENT_SOURCE = make_source(
-    organization="Example",
-    tool="Agent SDK",
-    default_primary_topic="agentic-generative-ai",
-    source_type="official-engineering-blog",
-    default_event_types=["guide"],
-)
-OPENAI_SOURCE = make_source(
-    organization="OpenAI",
-    tool="OpenAI",
-    default_primary_topic="models-apis",
-    source_type="official-product-news",
-    default_event_types=["product-release"],
-)
+SOURCE = make_source(source_type="official-engineering-blog")
 TITLE = "Build reliable agents"
 DETAILED_BODY = " ".join(
     [
@@ -37,13 +26,12 @@ DETAILED_BODY = " ".join(
     ]
 )
 AGENT_ENTRY = {"title": TITLE, "link": "https://example.com/agents", "summary": DETAILED_BODY}
+SPARSE_ENTRY = {"title": TITLE, "link": "https://example.com/agents", "summary": "Short note."}
 
 
-def classifies(tier: str | None, reason: str = "A reason.", status: str = "classified"):
+def classifies(tier: str, reason: str = "A reason."):
     return SimpleNamespace(
-        classify=lambda **_kwargs: RelevanceDecision(
-            tier=tier, reason=reason, generated_by="gpt-test", status=status
-        )
+        classify=lambda **_kwargs: RelevanceDecision(tier=tier, reason=reason, generated_by="gpt-test")
     )
 
 
@@ -55,7 +43,7 @@ def summarizes():
             why_it_matters="Agents fail in production without tests.",
             key_points=["Test tool calls.", "Record traces."],
             primary_topic="agentic-generative-ai",
-            event_types=["guide", "analysis"],
+            event_types=["guide"],
             generated_by="gpt-test:official-engineering-blog",
         )
     )
@@ -74,27 +62,34 @@ def embeds():
     return SimpleNamespace(embed_texts=lambda texts: [[0.1] * 3 for _ in texts])
 
 
-def stored_article(*, raw_text: str, extraction_status: str = "source_entry") -> Document:
-    return Document(
-        id=uuid.uuid4(),
-        source_name="example",
-        title=TITLE,
-        url="https://example.com/agents",
-        raw_text=raw_text,
-        content_hash=hashlib.sha256(raw_text.encode("utf-8")).hexdigest(),
-        ingestion_status="published",
-        extraction_status=extraction_status,
-        relevance_tier="core",
-        relevance_reason="Previously classified.",
-        relevance_policy_version=RELEVANCE_POLICY_VERSION,
-        primary_topic="agentic-generative-ai",
-        event_types=["guide"],
-        display_headline="Existing headline",
-        summary="Existing summary.",
-        why_it_matters="Existing reason.",
-        key_points=["Existing point."],
-        summary_generated_by="gpt-test:official-engineering-blog",
-    )
+def fails(method: str, error: Exception):
+    def raise_error(*_args, **_kwargs):
+        raise error
+
+    return SimpleNamespace(**{method: raise_error})
+
+
+def stored_article(*, raw_text: str, **overrides) -> Document:
+    columns = {
+        "id": uuid.uuid4(),
+        "source_name": "example-source",
+        "title": TITLE,
+        "url": "https://example.com/agents",
+        "raw_text": raw_text,
+        "content_hash": hashlib.sha256(raw_text.encode("utf-8")).hexdigest(),
+        "extraction_status": "source_entry",
+        "relevance_tier": "core",
+        "relevance_reason": "Previously classified.",
+        "relevance_policy_version": RELEVANCE_POLICY_VERSION,
+        "primary_topic": "agentic-generative-ai",
+        "event_types": ["guide"],
+        "display_headline": "Existing headline",
+        "summary": "Existing summary.",
+        "why_it_matters": "Existing reason.",
+        "key_points": ["Existing point."],
+        "summary_generated_by": "gpt-test:official-engineering-blog",
+    }
+    return Document(**{**columns, **overrides})
 
 
 def full_pipeline(db: FakeDatabase) -> ArticleIngestor:
@@ -107,6 +102,14 @@ def full_pipeline(db: FakeDatabase) -> ArticleIngestor:
     )
 
 
+def skipped_reasons(caplog) -> list[str]:
+    return [
+        record.structured_fields["reason"]
+        for record in caplog.records
+        if getattr(record, "event", None) == "article_skipped"
+    ]
+
+
 # New and changed content -----------------------------------------------------
 
 
@@ -114,13 +117,13 @@ def test_new_detailed_article_is_summarized_chunked_and_embedded() -> None:
     db = FakeDatabase()
     entry = {**AGENT_ENTRY, "link": "https://example.com/agents/?utm_source=x"}
 
-    status, chunks = full_pipeline(db).ingest("example", AGENT_SOURCE, entry)
+    status, chunks = full_pipeline(db).ingest("example-source", SOURCE, entry)
 
     assert (status, chunks) == ("created", 2)
     document, *chunk_rows = db.added
     assert document.url == "https://example.com/agents"
-    assert document.ingestion_status == "published"
     assert document.relevance_tier == "core"
+    assert document.relevance_policy_version == RELEVANCE_POLICY_VERSION
     assert document.summary == "How to build reliable agents."
     assert document.event_types == ["guide"]
     assert [chunk.chunk_index for chunk in chunk_rows] == [0, 1]
@@ -132,7 +135,7 @@ def test_changed_content_replaces_card_and_chunks() -> None:
     existing = stored_article(raw_text=f"{TITLE}\n\nAn older, different body.")
     db = FakeDatabase(existing)
 
-    status, chunks = full_pipeline(db).ingest("example", AGENT_SOURCE, AGENT_ENTRY)
+    status, chunks = full_pipeline(db).ingest("example-source", SOURCE, AGENT_ENTRY)
 
     assert (status, chunks) == ("changed", 2)
     assert db.deletes == 1
@@ -141,69 +144,31 @@ def test_changed_content_replaces_card_and_chunks() -> None:
     assert len(db.added) == 2
 
 
-def test_unchanged_content_keeps_card_and_relevance_without_model_calls() -> None:
+def test_unchanged_content_refreshes_dates_without_model_calls() -> None:
     existing = stored_article(raw_text=f"{TITLE}\n\n{DETAILED_BODY}")
     db = FakeDatabase(existing)
 
-    status, chunks = make_ingestor(db).ingest("example", AGENT_SOURCE, AGENT_ENTRY)
+    status, chunks = make_ingestor(db).ingest("example-source", SOURCE, AGENT_ENTRY)
 
     assert (status, chunks) == ("unchanged", 0)
     assert db.deletes == 0
     assert db.added == []
+    assert existing.fetched_at is not None
     assert existing.summary == "Existing summary."
-    assert existing.relevance_reason == "Previously classified."
-    assert existing.key_points == ["Existing point."]
 
 
-# Quarantine ------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "overrides",
+    [{"relevance_tier": None}, {"relevance_policy_version": "an-older-policy"}],
+)
+def test_unclassified_or_outdated_article_is_processed_again(overrides) -> None:
+    existing = stored_article(raw_text=f"{TITLE}\n\n{DETAILED_BODY}", **overrides)
 
+    status, chunks = full_pipeline(FakeDatabase(existing)).ingest("example-source", SOURCE, AGENT_ENTRY)
 
-def test_new_sparse_feed_excerpt_is_quarantined_without_card_or_embeddings() -> None:
-    db = FakeDatabase()
-    entry = {
-        "title": "Sparse announcement",
-        "link": "https://example.com/sparse-announcement/",
-        "summary": "A short feed excerpt.",
-    }
-
-    status, chunks = make_ingestor(db).ingest("openai-news", OPENAI_SOURCE, entry)
-
-    assert (status, chunks) == ("quarantined", 0)
-    assert len(db.added) == 1
-    assert db.document.ingestion_status == QUARANTINED
-    assert db.document.extraction_status == "source_entry"
-    assert db.document.summary is None
-
-
-def test_existing_sparse_article_that_fails_the_gate_is_quarantined_and_keeps_its_card() -> None:
-    existing = stored_article(raw_text=f"{TITLE}\n\nShort note.")
-    db = FakeDatabase(existing)
-    entry = {"title": TITLE, "link": "https://example.com/agents", "summary": "Short note."}
-
-    status, chunks = make_ingestor(db).ingest("example", AGENT_SOURCE, entry)
-
-    assert (status, chunks) == ("quarantined", 0)
-    assert db.deletes == 1
-    assert existing.ingestion_status == "quarantined"
-    assert existing.summary == "Existing summary."
+    assert (status, chunks) == ("changed", 2)
     assert existing.relevance_tier == "core"
-
-
-def test_changed_sparse_article_is_quarantined_with_normalized_url_and_no_card() -> None:
-    existing = stored_article(raw_text=f"{TITLE}\n\nAn older, different body.")
-    existing.url = "https://example.com/agents/"
-    db = FakeDatabase(existing)
-    entry = {"title": TITLE, "link": "https://example.com/agents/?utm_source=x", "summary": "Short note."}
-
-    status, chunks = make_ingestor(db).ingest("example", AGENT_SOURCE, entry)
-
-    assert (status, chunks) == ("quarantined", 0)
-    assert db.deletes == 1
-    assert existing.url == "https://example.com/agents"
-    assert existing.ingestion_status == "quarantined"
-    assert existing.summary is None
-    assert existing.relevance_tier is None
-    assert existing.raw_text == f"{TITLE}\n\nShort note."
+    assert existing.relevance_policy_version == RELEVANCE_POLICY_VERSION
 
 
 # Excluded cards --------------------------------------------------------------
@@ -211,133 +176,76 @@ def test_changed_sparse_article_is_quarantined_with_normalized_url_and_no_card()
 
 def test_relevance_excluded_article_gets_an_excerpt_card_without_summary_or_embeddings() -> None:
     db = FakeDatabase()
-    body = " ".join(
-        [
-            "This tutorial explains how to configure a general cloud dashboard.",
-            "Readers create charts and arrange panels for business reporting.",
-            "The walkthrough covers colors, labels, legends, and layout controls.",
-            "It then shows how to share the finished dashboard with colleagues.",
-            "The article includes examples for several ordinary analytics datasets.",
-            "No artificial intelligence or agent workflow is part of the tutorial.",
-        ]
-    )
-    entry = {"title": "Build a cloud dashboard", "link": "https://example.com/cloud-dashboard", "summary": body}
     ingestor = make_ingestor(
         db, relevance=classifies("excluded", "The article is a general cloud dashboard tutorial.")
     )
 
-    status, chunks = ingestor.ingest("example", AGENT_SOURCE, entry)
+    status, chunks = ingestor.ingest("example-source", SOURCE, AGENT_ENTRY)
 
     assert (status, chunks) == ("created", 0)
     assert len(db.added) == 1
     document = db.document
-    assert document.ingestion_status == PUBLISHED
-    assert document.extraction_status == "source_entry"
     assert document.relevance_tier == "excluded"
     assert document.relevance_reason == "The article is a general cloud dashboard tutorial."
+    assert document.summary.startswith("This guide explains")
     assert document.summary_generated_by == "relevance-excluded"
+    assert document.primary_topic is None
+    assert document.event_types == []
 
 
-# Refreshes that must not make an article worse -----------------------------
+# Skipped: nothing is stored, and the next run tries again ---------------------
 
 
-def test_sparse_refresh_does_not_replace_an_existing_full_article(caplog) -> None:
-    existing = SimpleNamespace(
-        raw_text="Release\n\nA complete article that was previously published.",
-        content_hash="existing-content-hash",
-        fetched_at=None,
-        ingestion_status=PUBLISHED,
-        extraction_status="full_article",
-    )
-    entry = {
-        "title": "Release",
-        "link": "https://example.com/release",
-        "summary": "Short excerpt.",
+def test_short_article_is_skipped_without_storing_anything(caplog) -> None:
+    db = FakeDatabase()
+
+    status, chunks = make_ingestor(db).ingest("example-source", SOURCE, SPARSE_ENTRY)
+
+    assert (status, chunks) == ("skipped", 0)
+    assert db.added == []
+    assert skipped_reasons(caplog) == ["insufficient_source_detail"]
+
+
+def test_short_refresh_leaves_the_stored_article_untouched() -> None:
+    existing = stored_article(raw_text=f"{TITLE}\n\n{DETAILED_BODY}")
+    db = FakeDatabase(existing)
+
+    status, chunks = make_ingestor(db).ingest("example-source", SOURCE, SPARSE_ENTRY)
+
+    assert (status, chunks) == ("skipped", 0)
+    assert existing.raw_text == f"{TITLE}\n\n{DETAILED_BODY}"
+    assert db.deletes == 0
+
+
+@pytest.mark.parametrize(
+    "failing",
+    [
+        {"relevance": fails("classify", OpenAIError("provider unavailable"))},
+        {"summarizer": fails("summarize", ValueError("incomplete card"))},
+        {"embedder": fails("embed_texts", OpenAIError("rate limited"))},
+    ],
+)
+def test_failed_model_call_skips_the_article_and_keeps_the_stored_one(failing, caplog) -> None:
+    existing = stored_article(raw_text=f"{TITLE}\n\nAn older, different body.")
+    db = FakeDatabase(existing)
+    collaborators = {
+        "relevance": classifies("core"),
+        "summarizer": summarizes(),
+        "chunker": chunks_in_two(),
+        "embedder": embeds(),
+        **failing,
     }
 
-    status, chunks = make_ingestor(FakeDatabase(existing)).ingest("openai-news", OPENAI_SOURCE, entry)
+    status, chunks = make_ingestor(db, **collaborators).ingest("example-source", SOURCE, AGENT_ENTRY)
 
-    assert (status, chunks) == ("unchanged", 0)
-    assert existing.raw_text == "Release\n\nA complete article that was previously published."
-    assert existing.content_hash == "existing-content-hash"
-    assert existing.ingestion_status == PUBLISHED
-    retained = next(
-        record.structured_fields
-        for record in caplog.records
-        if getattr(record, "event", None) == "stored_article_retained"
-    )
-    assert retained["attempt_status"] == QUARANTINED
-    assert retained["failure_codes"] == ["insufficient_source_detail"]
-
-
-def test_failed_reclassification_keeps_the_existing_good_article(caplog) -> None:
-    existing = SimpleNamespace(
-        raw_text="Original agent article",
-        content_hash="original-hash",
-        relevance_tier="core",
-        fetched_at=None,
-        ingestion_status=PUBLISHED,
-        extraction_status="source_entry",
-    )
-    ingestor = make_ingestor(
-        FakeDatabase(existing),
-        relevance=classifies(None, "Model unavailable.", status="failed"),
-    )
-    entry = {**AGENT_ENTRY, "title": "Changed agent article"}
-
-    status, chunks = ingestor.ingest("example", AGENT_SOURCE, entry)
-
-    assert (status, chunks) == ("unchanged", 0)
-    assert existing.raw_text == "Original agent article"
-    assert existing.content_hash == "original-hash"
-    assert existing.relevance_tier == "core"
-    assert any(
-        getattr(record, "event", None) == "relevance_classification_retained"
-        for record in caplog.records
-    )
-
-
-def test_failed_relevance_stays_unclassified_and_retries_without_content_change() -> None:
-    db = FakeDatabase()
-    attempts = []
-
-    def failing_classify(**_kwargs):
-        attempts.append(True)
-        return RelevanceDecision(
-            tier=None, reason="Model unavailable.", generated_by="classification-error", status="failed"
-        )
-
-    ingestor = make_ingestor(db, relevance=SimpleNamespace(classify=failing_classify))
-
-    status, chunks = ingestor.ingest("example", AGENT_SOURCE, AGENT_ENTRY)
-    assert (status, chunks) == ("created", 0)
-    assert db.document.relevance_tier is None
-
-    status, chunks = ingestor.ingest("example", AGENT_SOURCE, AGENT_ENTRY)
-    assert (status, chunks) == ("unchanged", 0)
-    assert len(attempts) == 2
-
-    ingestor.relevance = classifies("core", "Direct agent engineering guide.")
-    ingestor.summarizer = SimpleNamespace(
-        summarize=lambda **_kwargs: SimpleNamespace(
-            primary_topic="agentic-generative-ai",
-            fields=lambda: {"event_types": ["guide"], "summary": "Agent guide summary."},
-        )
-    )
-    ingestor.chunker = SimpleNamespace(chunk_text=lambda *_args, **_kwargs: [])
-    ingestor.embedder = SimpleNamespace(embed_texts=lambda *_args, **_kwargs: [])
-
-    status, chunks = ingestor.ingest("example", AGENT_SOURCE, AGENT_ENTRY)
-    assert (status, chunks) == ("changed", 0)
-    assert db.document.relevance_tier == "core"
-    assert db.document.summary == "Agent guide summary."
+    assert (status, chunks) == ("skipped", 0)
+    assert existing.raw_text == f"{TITLE}\n\nAn older, different body."
+    assert existing.summary == "Existing summary."
+    assert db.added == [] and db.deletes == 0
+    assert skipped_reasons(caplog) == ["model_call_failed"]
 
 
 def test_must_not_run_fails_when_used() -> None:
     """Guards the fakes themselves: MustNotRun really fails when it is used."""
-    try:
+    with pytest.raises(AssertionError, match="summarizer.summarize should not run"):
         MustNotRun("summarizer").summarize()
-    except AssertionError as error:
-        assert "summarizer.summarize should not run" in str(error)
-    else:
-        raise AssertionError("MustNotRun did not fail")

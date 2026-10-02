@@ -51,19 +51,18 @@ def test_relevance_classification_uses_strict_agent_engineering_schema() -> None
     assert usage.chat_input_tokens == 30
 
 
-def test_relevance_failure_is_unclassified() -> None:
+def test_relevance_failure_raises() -> None:
     service = ArticleRelevanceService.__new__(ArticleRelevanceService)
     service.model = "gpt-test"
     service.usage = None
     service.client = Mock()
-    service.client.chat.completions.create.side_effect = RuntimeError("unavailable")
+    service.client.chat.completions.create.return_value = SimpleNamespace(
+        usage=None,
+        choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({"relevance_tier": "maybe"})))],
+    )
 
-    decision = service.classify(title="Unknown update", raw_text="Unknown update")
-
-    assert decision.tier is None
-    assert decision.status == "failed"
-    assert decision.generated_by == "classification-error"
-    assert "pending retry" in decision.reason.lower()
+    with pytest.raises(ValueError, match="invalid relevance decision"):
+        service.classify(title="Unknown update", raw_text="Unknown update")
 
 
 def test_unsupported_core_claim_is_deterministically_demoted() -> None:

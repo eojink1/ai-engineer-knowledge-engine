@@ -2,7 +2,6 @@ sources:
   - slug: langchain-blog
     organization: LangChain
     tool: LangChain
-    default_primary_topic: agentic-generative-ai
     source_kind: rss
     source_type: official-engineering-blog
     feed_url: https://www.langchain.com/blog/rss.xml
@@ -12,7 +11,6 @@ sources:
   - slug: microsoft-foundry
     organization: Microsoft
     tool: Microsoft Foundry
-    default_primary_topic: ai-products-engineering-infrastructure
     source_kind: rss
     source_type: official-engineering-blog
     feed_url: https://devblogs.microsoft.com/foundry/feed/
@@ -21,7 +19,6 @@ sources:
   - slug: google-developers
     organization: Google
     tool: Google AI
-    default_primary_topic: ai-products-engineering-infrastructure
     source_kind: rss
     source_type: official-engineering-blog
     feed_url: https://developers.googleblog.com/feeds/posts/default?alt=rss
@@ -31,16 +28,13 @@ sources:
   - slug: github-changelog
     organization: GitHub
     tool: GitHub Copilot
-    default_primary_topic: ai-products-engineering-infrastructure
     source_kind: rss
     source_type: official-changelog
-    default_event_types: [release-update]
     feed_url: https://github.blog/changelog/feed/
     include_terms: [copilot, agent, model, mcp, ai]
   - slug: aws-machine-learning
     organization: Amazon Web Services
     tool: AWS AI
-    default_primary_topic: ai-products-engineering-infrastructure
     source_kind: rss
     source_type: official-engineering-blog
     feed_url: https://aws.amazon.com/blogs/machine-learning/feed/
@@ -48,7 +42,6 @@ sources:
   - slug: anthropic-engineering
     organization: Anthropic
     tool: Claude
-    default_primary_topic: agentic-generative-ai
     source_kind: html_listing
     source_type: official-engineering-blog
     feed_url: https://www.anthropic.com/engineering
@@ -59,17 +52,14 @@ sources:
   - slug: mcp-blog
     organization: Model Context Protocol
     tool: MCP
-    default_primary_topic: agentic-generative-ai
     source_kind: rss
     source_type: official-engineering-blog
-    default_event_types: [release-update]
     feed_url: https://blog.modelcontextprotocol.io/index.xml
     fetch_full_article: true
     content_selector: article
   - slug: letta-blog
     organization: Letta
     tool: Letta
-    default_primary_topic: agentic-generative-ai
     source_kind: html_listing
     source_type: official-engineering-blog
     feed_url: https://www.letta.com/blog/
@@ -80,7 +70,6 @@ sources:
   - slug: crewai-blog
     organization: CrewAI
     tool: CrewAI
-    default_primary_topic: agentic-generative-ai
     source_kind: rss
     source_type: official-engineering-blog
     feed_url: https://blog.crewai.com/rss/
@@ -90,7 +79,6 @@ sources:
   - slug: simon-agentic-engineering
     organization: Simon Willison
     tool: Coding Agents
-    default_primary_topic: agentic-generative-ai
     source_kind: atom
     source_type: editorial-analysis
     feed_url: https://simonwillison.net/tags/agentic-engineering.atom

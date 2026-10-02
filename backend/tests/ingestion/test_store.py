@@ -12,14 +12,12 @@ def test_apply_fields_writes_columns_and_resets_fields_absent_from_the_write() -
     apply_fields(
         document,
         {
-            "ingestion_status": "quarantined",
             "extraction_status": "title_only",
             "event_types": event_types,
             "organization": "Ignored: not a document field.",
         },
     )
 
-    assert document.ingestion_status == "quarantined"
     assert document.extraction_status == "title_only"
     assert document.event_types == ["guide"]
     assert document.event_types is not event_types

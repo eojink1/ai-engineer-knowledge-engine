@@ -37,7 +37,7 @@ SOURCE_COUNT_KEYS = (
     "updates_created",
     "updates_changed",
     "updates_unchanged",
-    "updates_quarantined",
+    "updates_skipped",
     "chunks_written",
 )
 
@@ -48,7 +48,7 @@ class CollectionResult:
     updates_created: int = 0
     updates_changed: int = 0
     updates_unchanged: int = 0
-    updates_quarantined: int = 0
+    updates_skipped: int = 0
     chunks_written: int = 0
     errors: int = 0
     chat_input_tokens: int = 0

@@ -51,7 +51,7 @@ def test_partial_collection_is_reported_without_failing_process(monkeypatch, cap
         CollectionResult(
             sources_processed=1,
             updates_created=2,
-            updates_quarantined=4,
+            updates_skipped=4,
             chunks_written=3,
             errors=1,
         ),
@@ -66,7 +66,7 @@ def test_partial_collection_is_reported_without_failing_process(monkeypatch, cap
 
     assert completed["status"] == "partial_success"
     assert completed["updates_created"] == 2
-    assert completed["updates_quarantined"] == 4
+    assert completed["updates_skipped"] == 4
     assert completed["chunks_written"] == 3
 
 

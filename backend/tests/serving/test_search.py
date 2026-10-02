@@ -107,7 +107,7 @@ def test_keyword_scoring_matches_hyphenated_query_to_spaced_title() -> None:
     assert spaced_score > 0
 
 
-def test_update_retrieval_only_queries_published_documents() -> None:
+def test_update_retrieval_only_queries_visible_documents() -> None:
     service = SearchService.__new__(SearchService)
     statement = service._apply_filters(
         select(Chunk, Document).join(Document, Chunk.document_id == Document.id),
@@ -122,8 +122,6 @@ def test_update_retrieval_only_queries_published_documents() -> None:
     )
 
     assert "documents.source_type" not in sql
-    assert "ingestion_status" in sql
-    assert "published" in sql
     assert "anthropic-engineering" in sql
     assert "relevance_tier" in sql
     assert "core" in sql

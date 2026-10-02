@@ -58,7 +58,7 @@ safety-evaluation-governance
 Each taxonomy-v2 article has exactly one broad primary topic and at most one event:
 `release-update`, `research`, `guide`, `analysis`, or `alert`. `topic_tags` remains
 an empty compatibility field. Source type is a source attribute, not a reader-facing topic category. Allowed values are defined in
-`backend/app/ingestion/taxonomy.py`.
+`backend/app/domain.py`.
 
 ## Stored Layers
 

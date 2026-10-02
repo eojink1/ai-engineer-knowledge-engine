@@ -1,69 +1,46 @@
+import pytest
+
 from app.ingestion.summary import ArticleSummaryService
 
-
-def test_deterministic_summary_keeps_source_facts() -> None:
-    service = ArticleSummaryService.__new__(ArticleSummaryService)
-    service.model = "gpt-test"
-    article = service._fallback(
-        title="vLLM adds prefill controls",
-        raw_text=(
-            "vLLM adds prefill controls\n\n"
-            "The release adds throttled prefill scheduling. It also improves KV cache handling."
-        ),
-        default_topic="ai-products-engineering-infrastructure",
-        default_event_types=["release-update"],
-    )
-
-    assert article.primary_topic == "ai-products-engineering-infrastructure"
-    assert article.display_headline == "vLLM adds prefill controls"
-    assert "throttled prefill" in article.summary
-    assert article.event_types == ["release-update"]
+VALID = {
+    "display_headline": "Agent tool-use research",
+    "summary": "A research paper studies tool use by agents.",
+    "why_it_matters": "Tool use is how agents act.",
+    "key_points": ["Agents call tools.", "The paper measures failures."],
+    "primary_topic": "agentic-generative-ai",
+    "event_type": "research",
+}
 
 
-def test_generated_and_fallback_headlines_are_capped_at_90_characters() -> None:
-    service = ArticleSummaryService.__new__(ArticleSummaryService)
-    service.model = "gpt-test"
+def service() -> ArticleSummaryService:
+    summarizer = ArticleSummaryService.__new__(ArticleSummaryService)
+    summarizer.model = "gpt-test"
+    return summarizer
+
+
+def test_validated_card_has_one_category_and_one_event() -> None:
+    article = service()._validated(VALID, "research-paper")
+
+    assert article.primary_topic == "agentic-generative-ai"
+    assert article.event_types == ["research"]
+    assert article.generated_by == "gpt-test:research-paper"
+
+
+def test_generated_headline_is_capped_at_90_characters() -> None:
     long_title = (
         "PyTorch 2.13 adds FlexAttention on Apple Silicon and introduces a new "
         "distributed communications backend"
     )
-    fallback = service._fallback(
-        title=long_title,
-        raw_text=f"{long_title}\n\nThe release adds two documented runtime capabilities.",
-        default_topic="training-fine-tuning",
-        default_event_types=["library-release"],
-    )
-    validated = service._validated(
-        {"display_headline": long_title},
-        fallback,
-        "official-release",
-    )
+    article = service()._validated({**VALID, "display_headline": long_title}, "official-release")
 
-    assert len(fallback.display_headline) <= 90
-    assert len(validated.display_headline) <= 90
-    assert fallback.display_headline.endswith("...")
-    assert validated.display_headline.endswith("...")
+    assert len(article.display_headline) <= 90
+    assert article.display_headline.endswith("...")
 
 
-def test_validated_taxonomy_has_one_category_and_one_event() -> None:
-    service = ArticleSummaryService.__new__(ArticleSummaryService)
-    service.model = "gpt-test"
-    fallback = service._fallback(
-        title="Agent tool-use research",
-        raw_text="Agent tool-use research\n\nA research paper studies tool use by agents.",
-        default_topic="agentic-generative-ai",
-        default_event_types=["research"],
-    )
-
-    validated = service._validated(
-        {
-            "primary_topic": "agentic-generative-ai",
-            "event_types": ["research", "analysis"],
-        },
-        fallback,
-        "research-paper",
-    )
-
-    assert validated.primary_topic == "agentic-generative-ai"
-    assert validated.event_types == ["research"]
-    assert "topic_tags" not in validated.fields()
+@pytest.mark.parametrize(
+    "change",
+    [{"primary_topic": "unknown-topic"}, {"event_type": ""}, {"display_headline": " "}, {"summary": None}],
+)
+def test_incomplete_card_raises_so_the_article_is_retried(change) -> None:
+    with pytest.raises(ValueError, match="incomplete article summary"):
+        service()._validated({**VALID, **change}, "official-release")

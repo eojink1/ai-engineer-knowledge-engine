@@ -36,11 +36,9 @@ bodies are never event fields.
 | `fetch_retry` | URL without query string, attempt, HTTP status or exception type, and backoff delay |
 | `full_article_fetch_failed` | Source slug, URL, HTTP status, controlled error code, and exception type |
 | `source_entry_skipped` | Source slug, URL, and reason, such as `missing_published_date` |
-| `stored_article_retained` | A refresh failed the publication gate; the stored article was kept |
-| `relevance_classification_retained` | Reclassification failed; the prior relevance tier was kept |
 | `relevance_classified` | Model, relevance tier, classification status, and agent focus |
-| `article_quarantined` | Source slug, URL, failure codes, and extraction status |
-| `summary_generation_fallback` | Records deterministic fallback without source text |
+| `article_skipped` | Source slug, URL, and reason: `insufficient_source_detail` or `model_call_failed` (with exception type); retried next run |
+| `full_article_fetch_failed` | Source slug, URL, HTTP status, and exception type; the entry is skipped and retried next run |
 | `collection_completed` | Final status, counts, token usage, estimated cost, and duration |
 | `collection_skipped` | An overlapping run found the PostgreSQL advisory lock held |
 | `collection_failed` | The whole job failed before a normal result was available |

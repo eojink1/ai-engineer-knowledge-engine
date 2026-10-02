@@ -33,7 +33,20 @@ def test_summary_service_records_api_usage_without_recording_prompt_text() -> No
     service.client = Mock()
     service.client.chat.completions.create.return_value = SimpleNamespace(
         usage=SimpleNamespace(prompt_tokens=120, completion_tokens=30),
-        choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({})))],
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content=json.dumps(
+                        {
+                            "display_headline": "Release 1.0 adds an option",
+                            "summary": "Release 1.0 adds a documented option.",
+                            "primary_topic": "ai-products-engineering-infrastructure",
+                            "event_type": "release-update",
+                        }
+                    )
+                )
+            )
+        ],
     )
 
     service.summarize(
@@ -42,8 +55,6 @@ def test_summary_service_records_api_usage_without_recording_prompt_text() -> No
         organization="Example",
         tool="Example SDK",
         source_type="official-release",
-        default_topic="ai-products-engineering-infrastructure",
-        default_event_types=["release-update"],
     )
 
     assert usage.chat_input_tokens == 120

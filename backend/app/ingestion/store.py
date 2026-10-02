@@ -13,7 +13,6 @@ from app.ingestion.urls import url_candidates
 
 # Every column ingestion manages, with the value it takes when a write omits it.
 FIELD_DEFAULTS: dict = {
-    "ingestion_status": "published",
     "extraction_status": "source_entry",
     "relevance_tier": None,
     "relevance_reason": None,
@@ -35,10 +34,6 @@ def apply_fields(document: Document, fields: dict) -> None:
         setattr(document, name, list(value or []) if isinstance(default, list) else value or default)
 
 
-def current_fields(document: Document) -> dict:
-    return {name: getattr(document, name) for name in FIELD_DEFAULTS}
-
-
 def find_existing_article(db: Session, candidate: ArticleCandidate) -> Document | None:
     """Match by normalized URL, or by the same source, title, and content."""
     same_url = Document.url.in_(url_candidates(candidate.raw_url))
@@ -55,8 +50,6 @@ def save_article(
     existing: Document | None,
     candidate: ArticleCandidate,
     fields: dict,
-    *,
-    update_url: bool = False,
 ) -> Document:
     """Create the article or overwrite the stored one; an update drops its old chunks."""
     if existing is None:
@@ -77,8 +70,6 @@ def save_article(
 
     existing.source_name = candidate.source_slug
     existing.title = candidate.title[:500]
-    if update_url:
-        existing.url = candidate.url
     existing.raw_text = candidate.raw_text
     existing.content_hash = candidate.content_hash
     existing.fetched_at = candidate.fetched_at
