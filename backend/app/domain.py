@@ -5,27 +5,25 @@ them without depending on another layer.
 """
 
 import textwrap
+from typing import Literal, get_args
 
 # Relevance routing; the feed and search show core articles unless asked for more
-RELEVANCE_TIERS = ("core", "contextual", "excluded")
+RelevanceTier = Literal["core", "contextual", "excluded"]
+RELEVANCE_TIERS = get_args(RelevanceTier)
 
 # Controlled taxonomy
-PRIMARY_TOPICS = (
+PrimaryTopic = Literal[
     "agentic-generative-ai",
     "machine-learning-classical-ai",
     "vision-speech-robotics",
     "data-search-retrieval",
     "ai-products-engineering-infrastructure",
     "safety-evaluation-governance",
-)
+]
+PRIMARY_TOPICS = get_args(PrimaryTopic)
 
-EVENT_TYPES = (
-    "release-update",
-    "research",
-    "guide",
-    "analysis",
-    "alert",
-)
+EventType = Literal["release-update", "research", "guide", "analysis", "alert"]
+EVENT_TYPES = get_args(EventType)
 
 
 def visible_relevance_tiers(*, include_contextual: bool = False) -> tuple[str, ...]:

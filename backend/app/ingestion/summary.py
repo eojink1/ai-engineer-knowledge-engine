@@ -1,18 +1,13 @@
 """Generate an article's feed card with the model."""
 
-import json
 from dataclasses import dataclass
 
 from app.core.llm import openai_client
 from app.core.model_usage import ModelUsage
 from app.core.settings import settings
-from app.domain import EVENT_TYPES, PRIMARY_TOPICS, shorten
+from app.domain import shorten
 from app.ingestion.content_detail import classify_content_detail
-from app.ingestion.prompts import (
-    ARTICLE_SUMMARY_RESPONSE_FORMAT,
-    summary_system_prompt,
-    summary_user_prompt,
-)
+from app.ingestion.prompts import SummaryOutput, summary_system_prompt, summary_user_prompt
 
 
 
@@ -54,7 +49,7 @@ class ArticleSummaryService:
         source_type: str,
     ) -> ArticleSummary:
         """The article's feed card. Raises when the model call fails or returns an unusable card."""
-        response = self.client.chat.completions.create(
+        response = self.client.chat.completions.parse(
             model=self.model,
             messages=[
                 {"role": "system", "content": summary_system_prompt()},
@@ -70,29 +65,30 @@ class ArticleSummaryService:
                     ),
                 },
             ],
-            response_format=ARTICLE_SUMMARY_RESPONSE_FORMAT,
+            response_format=SummaryOutput,
             temperature=0.1,
             max_completion_tokens=450,
         )
         if self.usage and response.usage:
             self.usage.record_chat(response.usage.prompt_tokens, response.usage.completion_tokens)
-        payload = json.loads(response.choices[0].message.content or "{}")
-        return self._validated(payload, source_type)
+        output = response.choices[0].message.parsed
+        if output is None:
+            raise ValueError("Model returned no article summary.")
+        return self._validated(output, source_type)
 
-    def _validated(self, payload: dict, source_type: str) -> ArticleSummary:
-        primary_topic = str(payload.get("primary_topic") or "").strip().lower()
-        event_type = str(payload.get("event_type") or "").strip().lower()
-        headline = shorten(payload.get("display_headline"), 90)
-        summary = shorten(payload.get("summary"), 600)
-        if primary_topic not in PRIMARY_TOPICS or event_type not in EVENT_TYPES or not headline or not summary:
+    def _validated(self, output: SummaryOutput, source_type: str) -> ArticleSummary:
+        """Trim the card to display limits; the topic and event were checked by SummaryOutput."""
+        headline = shorten(output.display_headline, 90)
+        summary = shorten(output.summary, 600)
+        if not headline or not summary:
             raise ValueError("Model returned an incomplete article summary.")
 
         return ArticleSummary(
             display_headline=headline,
             summary=summary,
-            why_it_matters=shorten(payload.get("why_it_matters"), 320),
-            key_points=[shorten(point, 180) for point in payload.get("key_points") or [] if str(point).strip()][:4],
-            primary_topic=primary_topic,
-            event_types=[event_type],
+            why_it_matters=shorten(output.why_it_matters, 320),
+            key_points=[shorten(point, 180) for point in output.key_points if point.strip()][:4],
+            primary_topic=output.primary_topic,
+            event_types=[output.event_type],
             generated_by=f"{self.model}:{source_type}",
         )

@@ -1,4 +1,3 @@
-import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -8,6 +7,7 @@ from app.core.model_usage import (
     estimate_chat_cost_usd,
     estimate_embedding_cost_usd,
 )
+from app.ingestion.prompts import SummaryOutput
 from app.ingestion.summary import ArticleSummaryService
 
 
@@ -31,18 +31,19 @@ def test_summary_service_records_api_usage_without_recording_prompt_text() -> No
     service.model = "gpt-test"
     service.usage = usage
     service.client = Mock()
-    service.client.chat.completions.create.return_value = SimpleNamespace(
+    service.client.chat.completions.parse.return_value = SimpleNamespace(
         usage=SimpleNamespace(prompt_tokens=120, completion_tokens=30),
         choices=[
             SimpleNamespace(
                 message=SimpleNamespace(
-                    content=json.dumps(
-                        {
-                            "display_headline": "Release 1.0 adds an option",
-                            "summary": "Release 1.0 adds a documented option.",
-                            "primary_topic": "ai-products-engineering-infrastructure",
-                            "event_type": "release-update",
-                        }
+                    parsed=SummaryOutput(
+                        display_headline="Release 1.0 adds an option",
+                        summary="Release 1.0 adds a documented option.",
+                        why_it_matters="Users of Example SDK get a new option.",
+                        key_points=["Adds a documented option."],
+                        main_theme="A release adds an option.",
+                        primary_topic="ai-products-engineering-infrastructure",
+                        event_type="release-update",
                     )
                 )
             )
@@ -59,11 +60,7 @@ def test_summary_service_records_api_usage_without_recording_prompt_text() -> No
 
     assert usage.chat_input_tokens == 120
     assert usage.chat_output_tokens == 30
-    response_format = service.client.chat.completions.create.call_args.kwargs["response_format"]
-    assert response_format["type"] == "json_schema"
-    assert response_format["json_schema"]["strict"] is True
-    event_schema = response_format["json_schema"]["schema"]["properties"]["event_type"]
-    assert event_schema["enum"] == ["release-update", "research", "guide", "analysis", "alert"]
+    assert service.client.chat.completions.parse.call_args.kwargs["response_format"] is SummaryOutput
 
 
 def test_embedding_service_records_api_usage() -> None:
