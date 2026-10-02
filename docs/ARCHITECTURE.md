@@ -84,7 +84,7 @@ the feed parser or the classifiers. `tests/api/test_import_boundary.py` fails if
 | Build a candidate article | `candidate.py`, `urls.py` |
 | Decide what one article becomes: skip, refresh, excluded card, or full processing | `ingest.py`, `content_detail.py` |
 | Relevance tier | `relevance.py`, `prompts.py` |
-| Summary card, topic and event labels (one model call) | `summary.py`, `prompts.py`, `text.py` |
+| Summary card, topic and event labels (one model call) | `summary.py`, `prompts.py` |
 | Chunk | `chunking.py` |
 | Save | `store.py` |
 

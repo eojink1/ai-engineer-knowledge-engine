@@ -4,7 +4,7 @@ import hashlib
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.domain import compact_excerpt
+from app.domain import article_excerpt
 from app.ingestion.content_detail import classify_content_detail
 from app.ingestion.parsing import clean_html, entry_datetime, entry_html
 from app.ingestion.urls import normalize_url
@@ -47,5 +47,5 @@ def prepare_candidate(source_slug: str, entry, *, now: datetime) -> ArticleCandi
         fetched_at=now,
         extraction_status=extraction_status,
         content_detail=classify_content_detail(title, raw_text),
-        excerpt=compact_excerpt(body_text or title),
+        excerpt=article_excerpt(title, raw_text),
     )

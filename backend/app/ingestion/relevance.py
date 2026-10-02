@@ -7,7 +7,7 @@ from app.core.llm import openai_client
 from app.core.model_usage import ModelUsage
 from app.core.settings import settings
 from app.core.structured_logging import get_logger, log_event
-from app.domain import RELEVANCE_TIERS
+from app.domain import RELEVANCE_TIERS, shorten
 
 
 logger = get_logger("relevance")
@@ -81,7 +81,7 @@ class ArticleRelevanceService:
             self.usage.record_chat(response.usage.prompt_tokens, response.usage.completion_tokens)
         payload = json.loads(response.choices[0].message.content or "{}")
         tier = str(payload.get("relevance_tier") or "").strip().lower()
-        reason = self._shorten(" ".join(str(payload.get("relevance_reason") or "").split()), 480)
+        reason = shorten(payload.get("relevance_reason"), 480)
         agent_focus = str(payload.get("agent_focus") or "").strip().lower()
         evidence_quote = " ".join(str(payload.get("agent_evidence_quote") or "").split())[:240]
         if tier not in RELEVANCE_TIERS or not reason or agent_focus not in {"central", "supporting", "absent"}:
@@ -135,13 +135,6 @@ class ArticleRelevanceService:
             if matched / len(tokens) < QUOTE_TOKEN_COVERAGE:
                 return False
         return True
-
-    @staticmethod
-    def _shorten(value: str, limit: int) -> str:
-        if len(value) <= limit:
-            return value
-        shortened = value[: limit - 3].rsplit(" ", 1)[0].rstrip()
-        return f"{shortened}..."
 
     @staticmethod
     def _prompt() -> str:

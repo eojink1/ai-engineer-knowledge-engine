@@ -4,6 +4,8 @@ Pure definitions only: no database, model, or network imports, so any layer can 
 them without depending on another layer.
 """
 
+import textwrap
+
 # Relevance routing; the feed and search show core articles unless asked for more
 RELEVANCE_TIERS = ("core", "contextual", "excluded")
 
@@ -30,14 +32,12 @@ def visible_relevance_tiers(*, include_contextual: bool = False) -> tuple[str, .
     return ("core", "contextual") if include_contextual else ("core",)
 
 
-def compact_excerpt(text: str, limit: int = 420) -> str:
-    compact = " ".join(text.split())
-    if len(compact) <= limit:
-        return compact
-    return compact[: limit - 1].rstrip() + "..."
+def shorten(text: object, limit: int) -> str:
+    """Collapse whitespace and cut at a word boundary, ending in "..." when cut."""
+    return textwrap.shorten(str(text or ""), width=limit, placeholder="...")
 
 
 def article_excerpt(title: str, raw_text: str) -> str:
     """Card excerpt derived from stored text: the body after the title."""
     body = raw_text.removeprefix(title).strip() if title else raw_text
-    return compact_excerpt(body or title)
+    return shorten(body or title, 420)

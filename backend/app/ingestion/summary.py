@@ -6,14 +6,13 @@ from dataclasses import dataclass
 from app.core.llm import openai_client
 from app.core.model_usage import ModelUsage
 from app.core.settings import settings
-from app.domain import EVENT_TYPES, PRIMARY_TOPICS
+from app.domain import EVENT_TYPES, PRIMARY_TOPICS, shorten
 from app.ingestion.content_detail import classify_content_detail
 from app.ingestion.prompts import (
     ARTICLE_SUMMARY_RESPONSE_FORMAT,
     summary_system_prompt,
     summary_user_prompt,
 )
-from app.ingestion.text import clean_text, clean_text_list
 
 
 
@@ -83,16 +82,16 @@ class ArticleSummaryService:
     def _validated(self, payload: dict, source_type: str) -> ArticleSummary:
         primary_topic = str(payload.get("primary_topic") or "").strip().lower()
         event_type = str(payload.get("event_type") or "").strip().lower()
-        headline = clean_text(payload.get("display_headline"), "", 90)
-        summary = clean_text(payload.get("summary"), "", 600)
+        headline = shorten(payload.get("display_headline"), 90)
+        summary = shorten(payload.get("summary"), 600)
         if primary_topic not in PRIMARY_TOPICS or event_type not in EVENT_TYPES or not headline or not summary:
             raise ValueError("Model returned an incomplete article summary.")
 
         return ArticleSummary(
             display_headline=headline,
             summary=summary,
-            why_it_matters=clean_text(payload.get("why_it_matters"), "", 320),
-            key_points=clean_text_list(payload.get("key_points"), [], 4, 180),
+            why_it_matters=shorten(payload.get("why_it_matters"), 320),
+            key_points=[shorten(point, 180) for point in payload.get("key_points") or [] if str(point).strip()][:4],
             primary_topic=primary_topic,
             event_types=[event_type],
             generated_by=f"{self.model}:{source_type}",
