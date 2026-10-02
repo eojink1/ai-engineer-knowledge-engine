@@ -15,6 +15,7 @@ def test_known_model_costs_and_snapshots_are_estimated() -> None:
     assert estimate_chat_cost_usd("gpt-4.1-mini", 1_000_000, 1_000_000) == 2.0
     assert estimate_chat_cost_usd("gpt-4.1-mini-2025-04-14", 500_000, 250_000) == 0.6
     assert estimate_embedding_cost_usd("text-embedding-3-small", 1_000_000) == 0.02
+    assert estimate_chat_cost_usd("openai/gpt-4.1-mini", 1_000_000, 1_000_000) == 2.0
 
 
 def test_unknown_model_does_not_receive_a_misleading_cost() -> None:

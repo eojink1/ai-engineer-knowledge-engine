@@ -5,8 +5,7 @@ import logging
 import re
 from dataclasses import dataclass
 
-from openai import OpenAI
-
+from app.core.llm import openai_client
 from app.core.model_usage import ModelUsage
 from app.core.settings import settings
 from app.core.structured_logging import get_logger, log_event
@@ -48,7 +47,7 @@ class ArticleSummary:
 
 class ArticleSummaryService:
     def __init__(self, usage: ModelUsage | None = None, model: str | None = None) -> None:
-        self.client = OpenAI(api_key=settings.openai_api_key) if settings.openai_api_key else None
+        self.client = openai_client() if settings.openai_api_key else None
         self.usage = usage
         self.model = model or settings.chat_model
 

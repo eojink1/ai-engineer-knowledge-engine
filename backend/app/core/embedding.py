@@ -1,14 +1,11 @@
-from openai import OpenAI
-
+from app.core.llm import openai_client
 from app.core.model_usage import ModelUsage
 from app.core.settings import settings
 
 
 class EmbeddingService:
     def __init__(self, usage: ModelUsage | None = None) -> None:
-        if not settings.openai_api_key:
-            raise ValueError("OPENAI_API_KEY is required for embedding generation.")
-        self.client = OpenAI(api_key=settings.openai_api_key)
+        self.client = openai_client()
         self.usage = usage
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:

@@ -10,6 +10,7 @@ EMBEDDING_RATES_PER_MILLION = {
 
 
 def _matching_rate(model: str, rates: dict):
+    model = model.rsplit("/", 1)[-1]  # "openai/gpt-4.1-mini" -> "gpt-4.1-mini"
     if model in rates:
         return rates[model]
     for base_model, rate in rates.items():

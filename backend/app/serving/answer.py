@@ -2,9 +2,9 @@ import re
 import time
 
 import tiktoken
-from openai import OpenAI
 from sqlalchemy.orm import Session
 
+from app.core.llm import openai_client
 from app.core.settings import settings
 from app.core.model_usage import estimate_chat_cost_usd
 from app.core.structured_logging import get_logger, log_event
@@ -19,9 +19,7 @@ logger = get_logger("answer")
 class AnswerService:
     def __init__(self, db: Session) -> None:
         self.db = db
-        if not settings.openai_api_key:
-            raise ValueError("OPENAI_API_KEY is required for answer generation.")
-        self.client = OpenAI(api_key=settings.openai_api_key)
+        self.client = openai_client()
 
     def answer(self, request: AskRequest) -> AskResponse:
         started = time.perf_counter()
