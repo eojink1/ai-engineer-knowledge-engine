@@ -47,6 +47,9 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
 | 2026-10-03 | `a5c76b5` | hybrid (0.60 vector + 0.25 keyword + 0.15 recency), app default | 0.59 | 0.48 | 0.85 | Baseline |
 | 2026-10-03 | `a5c76b5` | vector only | 0.65 | 0.54 | 0.90 | Better than hybrid, p < 0.05 |
 | 2026-10-03 | `a5c76b5` | keyword only (in-Python term matching) | 0.51 | 0.45 | 0.73 | |
+| 2026-10-03 | experiment | hybrid, recency weight 0 | 0.63 | 0.53 | 0.89 | All-time questions 0.62 → 0.72; week and month unchanged |
+| 2026-10-03 | experiment | hybrid, time words ("this month", "this week") removed from the query | 0.60 | 0.51 | 0.85 | Month questions 0.52 → 0.56; no effect on vector search |
+| 2026-10-03 | experiment | hybrid, both of the above | 0.65 | 0.55 | 0.89 | Better than baseline, p < 0.05; ties vector only |
 
 **Findings from the baseline**
 - Lookups are easy for every mode (nDCG 0.88–0.97). Broad what's-new and problem questions are
@@ -57,3 +60,9 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
   relevant for 3.
 - Six chunks with at most two per article show only 4.2 articles on average; 47 of 105 "answers
   it" articles never appear.
+
+**Findings from the recency and time-word experiments**
+- Recency only hurts: inside a week or month window every article is recent, and over all time it
+  ranks recent off-topic posts above older answers (e.g. q34, databases).
+- Time words in the query hurt only the keyword side, which matched "month" and "week" literally
+  and favored roundup posts.

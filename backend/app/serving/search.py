@@ -29,12 +29,15 @@ class Candidate:
 
 
 class SearchService:
-    def __init__(self, db: Session, *, as_of: datetime | None = None) -> None:
+    def __init__(
+        self, db: Session, *, as_of: datetime | None = None, recency_weight: float = 0.15
+    ) -> None:
         """as_of: the date recency is measured from. Evaluations pass the snapshot date so the
         same search ranks the same way on any day; the app leaves it unset for "now"."""
         self.db = db
         self.embedding_service = EmbeddingService()
         self.as_of = as_of
+        self.recency_weight = recency_weight
 
     def search(self, request: SearchRequest) -> SearchResponse:
         started = time.perf_counter()
@@ -244,7 +247,7 @@ class SearchService:
             candidate.combined_score = (
                 (0.60 * vector_score)
                 + (0.25 * keyword_score)
-                + (0.15 * candidate.recency_score)
+                + (self.recency_weight * candidate.recency_score)
             )
             return candidate.combined_score
 

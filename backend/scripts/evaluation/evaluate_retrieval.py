@@ -1,6 +1,6 @@
 """Score search against the golden set: recall, nDCG and MRR per window and question type.
 
-Run from backend/:  .venv/bin/python -m scripts.evaluation.evaluate_retrieval [--modes hybrid vector keyword]
+Run from backend/:  .venv/bin/python -m scripts.evaluation.evaluate_retrieval [--configs hybrid vector ...]
 Each question is searched the way the app's Ask box searches it: the question's time window,
 measured back from the snapshot date. Results are scored per article (a document's chunks
 count once, at its best rank). Reports go to data/eval/runs/ (gitignored).
@@ -8,6 +8,7 @@ count once, at its best rank). Reports go to data/eval/runs/ (gitignored).
 
 import argparse
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -29,6 +30,25 @@ WINDOW_DAYS = {"week": 7, "month": 30}
 TOP_K = 6
 METRICS = [f"recall@{TOP_K}", f"ndcg@{TOP_K}", "mrr"]
 
+# Search configurations to compare; the first one listed is the baseline.
+CONFIGS = {
+    "hybrid": {"mode": "hybrid"},
+    "vector": {"mode": "vector"},
+    "keyword": {"mode": "keyword"},
+    "hybrid-no-recency": {"mode": "hybrid", "recency_weight": 0.0},
+    "hybrid-no-time-words": {"mode": "hybrid", "strip_time_words": True},
+    "hybrid-no-recency-no-time-words": {"mode": "hybrid", "recency_weight": 0.0, "strip_time_words": True},
+    "vector-no-time-words": {"mode": "vector", "strip_time_words": True},
+}
+# The window filter already scopes the dates, so these words only add noise to the search text.
+TIME_WORDS = re.compile(
+    r"\b(?:(?:this|last|past) (?:week|month|year)(?:'s)?|today|lately|recently|currently)\b,?", re.I
+)
+
+
+def strip_time_words(question: str) -> str:
+    return re.sub(r"\s+([?.,])", r"\1", " ".join(TIME_WORDS.sub("", question).split()))
+
 
 def check_snapshot(expected_hash: str) -> None:
     """Refuse to score a database that differs from the snapshot the judgments were made on."""
@@ -39,13 +59,16 @@ def check_snapshot(expected_hash: str) -> None:
         raise SystemExit(f"Database corpus_hash {actual[:12]} does not match the golden set's {expected_hash[:12]}")
 
 
-def search_articles(service: SearchService, question: dict, mode: str, as_of: datetime) -> list[str]:
+def search_articles(service: SearchService, question: dict, config: dict, as_of: datetime) -> list[str]:
     days = WINDOW_DAYS.get(question["window"])
+    query = question["question"]
+    if config.get("strip_time_words"):
+        query = strip_time_words(query)
     response = service.search(
         SearchRequest(
-            query=question["question"],
+            query=query,
             top_k=TOP_K,
-            search_mode=mode,
+            search_mode=config["mode"],
             # The golden set judged core and contextual articles alike.
             include_contextual=True,
             published_after=as_of - timedelta(days=days) if days else None,
@@ -65,7 +88,7 @@ def subset(qrels_dict: dict, run_dict: dict, ids: set[str]) -> tuple[Qrels, Run]
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--golden", type=Path, default=BACKEND / "data" / "golden" / "questions_2026-10-03.yml")
-    parser.add_argument("--modes", nargs="+", default=["hybrid", "vector", "keyword"])
+    parser.add_argument("--configs", nargs="+", choices=CONFIGS, default=["hybrid", "vector", "keyword"])
     args = parser.parse_args()
 
     golden = yaml.safe_load(args.golden.read_text())
@@ -77,9 +100,10 @@ def main() -> None:
     runs: dict[str, dict] = {}
     returned: dict[str, dict[str, list[str]]] = {}
     with SessionLocal() as db:
-        service = SearchService(db, as_of=as_of)
-        for mode in args.modes:
-            returned[mode] = {q["id"]: search_articles(service, q, mode, as_of) for q in questions}
+        for mode in args.configs:
+            config = CONFIGS[mode]
+            service = SearchService(db, as_of=as_of, recency_weight=config.get("recency_weight", 0.15))
+            returned[mode] = {q["id"]: search_articles(service, q, config, as_of) for q in questions}
             # ranx ranks by score; give each article a score that keeps its search order.
             runs[mode] = {
                 qid: {doc_id: 1 / (rank + 1) for rank, doc_id in enumerate(doc_ids)} or {"none": 0.0}
@@ -93,24 +117,24 @@ def main() -> None:
 
     report = {"golden": args.golden.name, "as_of": golden["as_of"], "top_k": TOP_K, "scores": {}}
     print(f"\nRetrieval baseline · {len(questions)} questions · top {TOP_K} · as of {golden['as_of'][:10]}\n")
-    print(f"{'group':22} {'n':>3}  " + "  ".join(f"{mode:>24}" for mode in args.modes))
-    print(f"{'':22} {'':>3}  " + "  ".join(f"{'recall  nDCG   MRR':>24}" for _ in args.modes))
+    print(f"{'group':22} {'n':>3}  " + "  ".join(f"{mode:>24}" for mode in args.configs))
+    print(f"{'':22} {'':>3}  " + "  ".join(f"{'recall  nDCG   MRR':>24}" for _ in args.configs))
     for name, ids in groups.items():
         row = []
-        for mode in args.modes:
+        for mode in args.configs:
             scores = evaluate(*subset(qrels_dict, runs[mode], ids), METRICS)
             report["scores"].setdefault(mode, {})[name] = scores
             row.append("  ".join(f"{scores[m]:.2f}" for m in METRICS).rjust(24))
         print(f"{name:22} {len(ids):>3}  " + "  ".join(row))
 
-    if len(args.modes) > 1:
-        significance = str(compare(Qrels(qrels_dict), [Run(runs[m], name=m) for m in args.modes],
+    if len(args.configs) > 1:
+        significance = str(compare(Qrels(qrels_dict), [Run(runs[m], name=m) for m in args.configs],
                                    metrics=[f"ndcg@{TOP_K}"], max_p=0.05))
         report["significance"] = significance
         print("\nSignificance (paired t-test, nDCG):")
         print(significance)
 
-    baseline = args.modes[0]
+    baseline = args.configs[0]
     per_question = evaluate(Qrels(qrels_dict), Run(runs[baseline]), f"ndcg@{TOP_K}", return_mean=False)
     titles = {r["document_id"]: r["title"] for q in questions for r in q["relevant"]}
     with SessionLocal() as db:
@@ -131,7 +155,7 @@ def main() -> None:
             q["id"]: {"returned": returned[mode][q["id"]], f"ndcg@{TOP_K}": score}
             for q, score in zip(questions, evaluate(Qrels(qrels_dict), Run(runs[mode]), f"ndcg@{TOP_K}", return_mean=False))
         }
-        for mode in args.modes
+        for mode in args.configs
     }
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
