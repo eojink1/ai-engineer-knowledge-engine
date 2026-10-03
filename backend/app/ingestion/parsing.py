@@ -59,6 +59,13 @@ def html_listing_entries(config: SourceConfig, html: str) -> list[dict]:
 def parse_article_page(config: SourceConfig, entry: dict, html: str, final_url: str) -> dict:
     """Replace an entry's content with the full article page, or raise ValueError."""
     soup = BeautifulSoup(html, "html.parser")
+    # A site footer's "© <current year>" makes htmldate reject any earlier date, even the
+    # page's own publish-date metadata, and fall back to January 1 of that year.
+    for footer in soup.select("footer"):
+        footer.decompose()
+    # Meta tags, JSON-LD, <time> elements, then dates in the page text; before the
+    # content cleanup below, which drops <script> tags that may hold JSON-LD.
+    article_published = find_date(str(soup), original_date=True) or ""
     content = soup.select_one(config.content_selector) or soup.body or soup
     for element in content.select(", ".join(ALWAYS_REMOVED_SELECTORS)):
         element.decompose()
@@ -67,8 +74,6 @@ def parse_article_page(config: SourceConfig, entry: dict, html: str, final_url: 
     if not content_text or any(marker in content_text.lower() for marker in BLOCKED_PAGE_MARKERS):
         raise ValueError("Full article extraction found no text or a blocked page")
 
-    # Meta tags, JSON-LD, <time> elements, then dates in the page text.
-    article_published = find_date(html, original_date=True) or ""
     published = article_published or entry.get("published")
 
     return {

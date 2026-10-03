@@ -1,5 +1,11 @@
 from app.domain import article_excerpt
-from app.ingestion.parsing import clean_html, entry_datetime, html_listing_entries, matches_config
+from app.ingestion.parsing import (
+    clean_html,
+    entry_datetime,
+    html_listing_entries,
+    matches_config,
+    parse_article_page,
+)
 from tests.factories import make_source
 
 
@@ -90,3 +96,17 @@ def test_clean_html_keeps_paragraphs_lists_and_code() -> None:
     assert "* Rate limits apply\n* Admins set limits" in text
     assert '```\nprint("hi")\n```' in text
     assert "](" not in text and "diagram" not in text
+
+
+def test_article_date_ignores_footer_copyright_year() -> None:
+    # Letta's footer always shows the current year; htmldate used it to reject the real
+    # publish date and returned January 1 of that year.
+    html = """
+    <html><head><meta property="article:published_time" content="2025-12-16"></head>
+    <body><article><h1>Post</h1><p>Body text.</p></article>
+    <footer><span>© 2026 Letta</span></footer></body></html>
+    """
+
+    entry = parse_article_page(make_source(content_selector="article"), {}, html, "https://example.com/post")
+
+    assert entry["published"] == "2025-12-16"
