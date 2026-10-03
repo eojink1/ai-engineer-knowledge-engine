@@ -38,8 +38,9 @@ all time) measured back from the snapshot date. Scores are per article, top 6 re
   differences reach p < 0.05.
 
 Golden set `questions_2026-10-03` (39 questions: 24 what's-new, 10 problem, 5 lookup), snapshot
-corpus_hash `3822c7c6`. Judgments are drafts by Claude; a human spot-check of 10 questions is
-pending.
+corpus_hash `3822c7c6`. Judgments are by Claude. Spot-check: the 5 lowest-scoring questions were reviewed by a
+human (no changes), 5 random ones re-checked by Claude (one question gained two partly-relevant
+articles); the remaining 29 are drafts. Scores after the spot-check moved by at most 0.01.
 
 | Date | Commit | Config | nDCG@6 | Recall@6 | MRR | Notes |
 |---|---|---|---|---|---|---|

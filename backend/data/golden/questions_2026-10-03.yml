@@ -14,6 +14,8 @@ judging:
     to be verified by a human
   distractors: similar articles that do not answer the question; for error analysis, not scoring
   scope: visible articles only (core + contextual)
+  review: '5 lowest-scoring questions reviewed by a human (no judgment changes); 5 random questions re-checked by
+    Claude (q25 gained 2 partly-relevant articles). Other questions: draft.'
 mix: what's-new questions on a topic within a window, problem-driven questions over all time, and a few specific
   lookups
 questions:
@@ -47,7 +49,7 @@ questions:
     source: letta-blog
     published: '2026-09-28'
     title: Dynamic workflows for stateful agents and decision models
-  status: draft
+  status: claude_rechecked
 - id: q02
   question: Which new models became available this week, and where can I use them?
   type: whats_new
@@ -73,7 +75,7 @@ questions:
     source: github-changelog
     published: '2026-10-02'
     title: Selected models in GitHub Copilot deprecated
-  status: draft
+  status: claude_rechecked
 - id: q03
   question: Anything new this week for keeping data inside a specific country or region when using Claude?
   type: whats_new
@@ -332,7 +334,7 @@ questions:
     source: github-changelog
     published: '2026-10-01'
     title: GitHub Copilot can now interact with desktop apps with computer use
-  status: draft
+  status: human_reviewed
 - id: q11
   question: What changed with MCP this month?
   type: whats_new
@@ -353,7 +355,7 @@ questions:
     source: aws-machine-learning
     published: '2026-10-02'
     title: Add secure Web Search to Claude Desktop with Amazon Bedrock AgentCore
-  status: draft
+  status: claude_rechecked
 - id: q12
   question: What new tools came out this month for evaluating or testing agents?
   type: whats_new
@@ -565,7 +567,7 @@ questions:
     source: langchain-blog
     published: '2026-09-25'
     title: Building Production Agents with Jev and LangGraph
-  status: draft
+  status: human_reviewed
 - id: q18
   question: Can I run agents on local models? Anything new on that this month?
   type: whats_new
@@ -694,7 +696,7 @@ questions:
     source: github-changelog
     published: '2026-10-02'
     title: Selected models in GitHub Copilot deprecated
-  status: draft
+  status: human_reviewed
 - id: q22
   question: Anything new on multi-agent orchestration this month?
   type: whats_new
@@ -833,7 +835,17 @@ questions:
     source: langchain-blog
     published: '2026-06-16'
     title: The Art of Loop Engineering
-  status: draft
+  - document_id: 4021fada-dadf-465c-8be1-0252914b78d4
+    grade: 1
+    source: anthropic-engineering
+    published: '2025-06-13'
+    title: How we built our multi-agent research system
+  - document_id: 52de7f2d-101f-427f-95cc-2153cd3651f1
+    grade: 1
+    source: langchain-blog
+    published: '2024-06-27'
+    title: 'Announcing LangGraph v0.1 & LangGraph Cloud: Running agents at scale, reliably'
+  status: claude_rechecked
 - id: q26
   question: How can I cut the token cost of agents that use many tools?
   type: problem
@@ -1125,7 +1137,7 @@ questions:
     source: langchain-blog
     published: '2026-06-30'
     title: 'Wiki Memory: File-Based Memory for AI Agents | LangChain'
-  status: draft
+  status: human_reviewed
 - id: q33
   question: How do people get coding agents to verify their own work?
   type: problem
@@ -1197,7 +1209,7 @@ questions:
     source: langchain-blog
     published: '2023-03-13'
     title: LLMs and SQL
-  status: draft
+  status: human_reviewed
 - id: q35
   question: What caused the Claude Code quality regressions in spring 2026?
   type: lookup
@@ -1250,7 +1262,7 @@ questions:
     source: github-changelog
     published: '2026-10-02'
     title: Selected models in GitHub Copilot deprecated
-  status: draft
+  status: claude_rechecked
 - id: q38
   question: What changed in the July 2026 MCP specification?
   type: lookup
