@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Chunk, Document
 from app.ingestion.candidate import ArticleCandidate
-from app.ingestion.urls import url_candidates
 
 
 # Every column ingestion manages, with the value it takes when a write omits it.
@@ -36,7 +35,7 @@ def apply_fields(document: Document, fields: dict) -> None:
 
 def find_existing_article(db: Session, candidate: ArticleCandidate) -> Document | None:
     """Match by normalized URL, or by the same source, title, and content."""
-    same_url = Document.url.in_(url_candidates(candidate.raw_url))
+    same_url = Document.url == candidate.url
     same_content = and_(
         Document.source_name == candidate.source_slug,
         Document.title == candidate.title[:500],

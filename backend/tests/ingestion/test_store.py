@@ -12,13 +12,13 @@ def test_apply_fields_writes_columns_and_resets_fields_absent_from_the_write() -
     apply_fields(
         document,
         {
-            "extraction_status": "title_only",
+            "extraction_status": "full_article",
             "event_types": event_types,
             "organization": "Ignored: not a document field.",
         },
     )
 
-    assert document.extraction_status == "title_only"
+    assert document.extraction_status == "full_article"
     assert document.event_types == ["guide"]
     assert document.event_types is not event_types
     assert document.summary is None
@@ -35,7 +35,7 @@ def test_existing_document_lookup_uses_url_without_duplicate_column():
         db,
         SimpleNamespace(
             source_slug="example",
-            raw_url="https://example.com/article/",
+            url="https://example.com/article",
             title="Agent article",
             content_hash="hash",
         ),
@@ -48,5 +48,5 @@ def test_existing_document_lookup_uses_url_without_duplicate_column():
             compile_kwargs={"literal_binds": True},
         )
     )
-    assert "documents.url IN ('https://example.com/article', 'https://example.com/article/')" in sql
+    assert "documents.url = 'https://example.com/article'" in sql
     assert "canonical_url" not in sql

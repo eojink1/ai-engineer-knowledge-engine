@@ -26,12 +26,3 @@ def normalize_url(value: str) -> str:
     )
     return parsed._replace(scheme=scheme, netloc=hostname, path=path, query=query).geturl()
 
-
-def url_candidates(value: str) -> list[str]:
-    """The normalized URL plus its trailing-slash form, as older rows may store it."""
-    normalized = normalize_url(value)
-    parsed = urlparse(normalized)
-    candidates = [normalized]
-    if parsed.path and parsed.path != "/":
-        candidates.append(parsed._replace(path=f"{parsed.path}/").geturl())
-    return list(dict.fromkeys(candidates))

@@ -39,10 +39,8 @@ class Document(Base):
             "source_name",
             literal_column("published_at DESC"),
         ),
-        # feed_excerpt_only and title_only are no longer written (failed fetches are skipped).
-        # Drop them in a migration once re-collection leaves no row using them.
         CheckConstraint(
-            "extraction_status IN ('full_article', 'source_entry', 'feed_excerpt_only', 'title_only')",
+            "extraction_status IN ('full_article', 'source_entry')",
             name="ck_documents_extraction_status",
         ),
         CheckConstraint(

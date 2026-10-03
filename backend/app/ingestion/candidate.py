@@ -13,7 +13,6 @@ from app.ingestion.urls import normalize_url
 @dataclass(frozen=True)
 class ArticleCandidate:
     source_slug: str
-    raw_url: str
     url: str
     title: str
     raw_text: str
@@ -38,7 +37,6 @@ def prepare_candidate(source_slug: str, entry, *, now: datetime) -> ArticleCandi
 
     return ArticleCandidate(
         source_slug=source_slug,
-        raw_url=raw_url,
         url=url,
         title=title,
         raw_text=raw_text,
