@@ -28,3 +28,6 @@ override.tf.json
 
 # Local evaluation outputs; keep on disk, never commit.
 backend/data/eval/
+
+# Corpus snapshot dumps are large; their manifests (.json) are committed.
+backend/data/snapshots/*.dump

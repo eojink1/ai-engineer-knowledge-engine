@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Article Review</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<style>
+  :root { --bg:#fafaf8; --card:#fff; --text:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc; --accent:#2f5bd3; --ok:#1f7a3f; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161615; --card:#1f1f1d; --text:#ecebe6; --muted:#9b9a93; --line:#34332f; --accent:#7d9bff; --ok:#5cc47f; --bad:#ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui, sans-serif; }
+  header { position:sticky; top:0; z-index:1; background:var(--card); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  header select { flex:1; min-width:200px; max-width:520px; }
+  header .stats { color:var(--muted); font-size:13px; }
+  main { max-width:880px; margin:0 auto; padding:16px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  section > h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0 0 10px; }
+  .meta { color:var(--muted); font-size:13px; }
+  a { color:var(--accent); }
+  button, select, textarea { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 10px; }
+  button { cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  .field { margin:8px 0; }
+  .field > b { display:inline-block; min-width:110px; font-weight:600; }
+  label { margin-right:12px; white-space:nowrap; }
+  .verdict { margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); }
+  .model { margin-top:10px; padding:10px 12px; border-radius:6px; background:var(--bg); }
+  .agree { color:var(--ok); font-weight:600; }
+  .disagree { color:var(--bad); font-weight:600; }
+  .text { max-height:520px; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:4px 14px; }
+  .text pre, .text code { white-space:pre-wrap; word-break:break-word; }
+  details { border:1px solid var(--line); border-radius:6px; padding:6px 10px; margin:6px 0; }
+  summary { cursor:pointer; color:var(--muted); }
+  textarea { width:100%; min-height:70px; }
+  .hint { color:var(--muted); font-size:12px; }
+  .flag { display:inline-block; margin-top:8px; padding:3px 9px; border-radius:999px; font-size:13px; font-weight:600; }
+  .flag.high { background:color-mix(in srgb, var(--bad) 16%, transparent); color:var(--bad); }
+  .flag.low { background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent); }
+  .flag.none { background:color-mix(in srgb, var(--ok) 14%, transparent); color:var(--ok); }
+  .claude { margin-top:10px; padding:10px 12px; border-radius:6px; border-left:3px solid var(--accent); background:var(--bg); }
+</style>
+</head>
+<body>
+<header>
+  <select id="filter" title="Which articles to step through">
+    <option value="all">All articles</option>
+    <option value="flagged">Flagged by Claude</option>
+    <option value="high">High priority only</option>
+  </select>
+  <button id="prev" title="Previous (k)">←</button>
+  <select id="picker"></select>
+  <button id="next" title="Next (j)">→</button>
+  <span class="stats" id="stats"></span>
+  <button id="export">Export CSV</button>
+</header>
+<main id="main"></main>
+
+<script>
+const DATA = __REVIEW_DATA__;
+const VERDICTS = ["ok", "problem", "unsure"];
+const KEY = "review:" + DATA.name;
+
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { state = {}; }
+let current = 0;
+let filter = "all";
+const flagOf = (item) => item.claude?.attention ?? null;
+const inFilter = (item) => filter === "all" || (filter === "flagged" ? flagOf(item) : flagOf(item) === "high");
+
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+const review = (item) => (state[item.id] ??= { tier: "", topic: "", events: [], revealed: false, extraction: "", summary: "", chunks: "", notes: "" });
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+const isDone = (r) => r.revealed && r.extraction && r.summary && r.chunks;
+
+function markdown(text) {
+  // Escape raw HTML first, so article text can never inject markup into this page.
+  const safe = String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return window.marked ? marked.parse(safe) : `<pre>${safe}</pre>`;
+}
+
+function radios(name, options, value, disabled) {
+  return options.map((o) => `<label><input type="radio" name="${name}" value="${esc(o)}" ${o === value ? "checked" : ""} ${disabled ? "disabled" : ""}> ${esc(o)}</label>`).join("");
+}
+
+function checks(name, options, values, disabled) {
+  return options.map((o) => `<label><input type="checkbox" name="${name}" value="${esc(o)}" ${values.includes(o) ? "checked" : ""} ${disabled ? "disabled" : ""}> ${esc(o)}</label>`).join("");
+}
+
+function verdict(name, value) {
+  return `<div class="verdict"><b>Verdict:</b> ${radios(name, VERDICTS, value, false)}</div>`;
+}
+
+function mark(agree) {
+  return agree ? `<span class="agree">✓ agree</span>` : `<span class="disagree">✗ differs</span>`;
+}
+
+function render() {
+  const item = DATA.items[current];
+  const r = review(item);
+  const m = item.model;
+  const locked = r.revealed;
+  const excluded = r.tier === "excluded";
+  const c = item.claude;
+  const flag = flagOf(item);
+  const flagBadge = !c ? "" : flag
+    ? `<span class="flag ${flag}">Claude: needs attention (${flag}) · ${esc(c.tags.join(", "))}</span>`
+    : `<span class="flag none">Claude: looks fine</span>`;
+
+  const modelBlock = !locked ? "" : `
+    <div class="model">
+      <div class="field"><b>Model tier</b> ${esc(m.tier)} ${mark(r.tier === m.tier)}</div>
+      <div class="field"><b>Model topic</b> ${esc(m.topic ?? "—")} ${excluded && m.tier === "excluded" ? "" : mark(r.topic === (m.topic ?? ""))}</div>
+      <div class="field"><b>Model events</b> ${esc(m.events.join(", ") || "—")} ${excluded && m.tier === "excluded" ? "" : mark(sameSet(r.events, m.events))}</div>
+      <div class="field"><b>Reason</b> ${esc(m.reason ?? "—")}</div>
+    </div>
+    ${!c ? "" : `<div class="claude">
+      <div class="field"><b>Claude tier</b> ${esc(c.tier)} ${mark(c.tier === m.tier)}</div>
+      <div class="field"><b>Claude topic</b> ${esc(c.topic || "—")}${c.tier === "excluded" ? "" : " " + mark(c.topic === (m.topic ?? ""))}</div>
+      <div class="field"><b>Claude events</b> ${esc(c.events.join(", ") || "—")}${c.tier === "excluded" ? "" : " " + mark(sameSet(c.events, m.events))}</div>
+      <div class="field"><b>Claude verdicts</b> summary ${esc(c.summary)} · extraction ${esc(c.extraction)} · chunks ${esc(c.chunks)}</div>
+      <div class="field"><b>Claude note</b> ${esc(c.note)}</div>
+    </div>`}`;
+
+  document.getElementById("main").innerHTML = `
+    <section>
+      <h1>${esc(item.title)}</h1>
+      <div class="meta">${esc(item.source)} · ${esc(item.published_at ?? "no date")} · ${esc(item.extraction_status)} ·
+        <a href="${esc(item.url)}" target="_blank" rel="noopener">open original ↗</a></div>
+      ${flagBadge}
+    </section>
+
+    <section>
+      <h2>1 · Your labels (pick before revealing)</h2>
+      <div class="field"><b>Tier</b> ${radios("tier", DATA.tiers, r.tier, false)}</div>
+      ${excluded ? "" : `
+      <div class="field"><b>Topic</b> ${radios("topic", DATA.topics, r.topic, false)}</div>
+      <div class="field"><b>Events</b> ${checks("events", DATA.events, r.events, false)}</div>`}
+      <button id="reveal" ${locked ? "disabled" : ""}>Reveal model and Claude labels</button>
+      ${c ? `<button id="accept">Accept Claude's review</button>` : ""}
+      <span class="hint">${locked ? "Labels stay editable; change any you disagree with." : "Pick first for a blind comparison, or reveal straight away."}</span>
+      ${modelBlock}
+    </section>
+
+    ${!locked ? "" : `<section>
+      <h2>2 · Model card</h2>
+      <div class="field"><b>Headline</b> ${esc(m.headline ?? "—")}</div>
+      <div class="field"><b>Summary</b> ${esc(m.summary ?? "—")}</div>
+      <div class="field"><b>Why it matters</b> ${esc(m.why_it_matters ?? "—")}</div>
+      <div class="field"><b>Key points</b><ul>${m.key_points.map((p) => `<li>${esc(p)}</li>`).join("") || "<li>—</li>"}</ul></div>
+      ${verdict("summary", r.summary)}
+    </section>`}
+
+    <section>
+      <h2>3 · Extracted text (compare with the original)</h2>
+      <div class="text">${markdown(item.raw_text)}</div>
+      ${verdict("extraction", r.extraction)}
+    </section>
+
+    <section>
+      <h2>4 · Chunks (${item.chunks.length})</h2>
+      ${item.chunks.map((c) => `<details><summary>Chunk ${c.index} · ${c.tokens} tokens</summary><div class="text">${markdown(c.content)}</div></details>`).join("") || "<p>No chunks.</p>"}
+      ${verdict("chunks", r.chunks)}
+    </section>
+
+    <section>
+      <h2>Notes</h2>
+      <textarea id="notes" placeholder="What is wrong, and where? Notes here go back to Claude in the CSV.">${esc(r.notes)}</textarea>
+    </section>`;
+
+  document.getElementById("main").onchange = (e) => {
+    const { name, value, type } = e.target;
+    if (type === "checkbox") r.events = [...document.querySelectorAll('input[name="events"]:checked')].map((x) => x.value);
+    else if (name === "tier") { r.tier = value; if (value === "excluded") { r.topic = ""; r.events = []; } }
+    else if (name) r[name] = value;
+    save();
+    if (name === "tier") render(); else refreshChrome();
+  };
+  document.getElementById("notes").oninput = (e) => { r.notes = e.target.value; save(); };
+  document.getElementById("reveal").onclick = () => { r.revealed = true; save(); render(); };
+  const accept = document.getElementById("accept");
+  if (accept) accept.onclick = () => {
+    // Accepting fills every field from Claude's review; edit afterwards to override any of it.
+    Object.assign(r, { tier: c.tier, topic: c.topic, events: [...c.events], extraction: c.extraction, summary: c.summary, chunks: c.chunks, revealed: true, accepted: true });
+    save(); render();
+  };
+  refreshChrome();
+  window.scrollTo(0, 0);
+}
+
+function refreshChrome() {
+  const picker = document.getElementById("picker");
+  picker.innerHTML = DATA.items.map((it, i) => inFilter(it) || i === current
+    ? `<option value="${i}">${isDone(review(it)) ? "✓" : "·"}${flagOf(it) === "high" ? "!" : flagOf(it) ? "?" : " "} ${i + 1}. [${esc(it.source)}] ${esc(it.title)}</option>` : "").join("");
+  picker.value = current;
+  const revealed = DATA.items.map((it) => [it, review(it)]).filter(([, r]) => r.revealed);
+  const tierAgree = revealed.filter(([it, r]) => r.tier === it.model.tier).length;
+  const done = DATA.items.filter((it) => isDone(review(it))).length;
+  document.getElementById("stats").textContent =
+    `${done}/${DATA.items.length} reviewed · tier agreement ${tierAgree}/${revealed.length}`;
+}
+
+function go(i) { current = Math.max(0, Math.min(DATA.items.length - 1, i)); render(); }
+function step(dir) {
+  for (let i = current + dir; i >= 0 && i < DATA.items.length; i += dir) if (inFilter(DATA.items[i])) return go(i);
+}
+
+function exportCsv() {
+  const cols = ["document_id", "source", "title", "url", "your_tier", "model_tier", "tier_agree", "your_topic", "model_topic", "topic_agree",
+    "your_events", "model_events", "events_agree", "summary_verdict", "extraction_verdict", "chunks_verdict", "notes",
+    "accepted_claude", "claude_attention", "claude_tier", "claude_topic", "claude_events", "claude_note"];
+  const rows = DATA.items.map((it) => {
+    const r = review(it), m = it.model;
+    const labeled = r.revealed;
+    return [it.id, it.source, it.title, it.url,
+      r.tier, m.tier, labeled ? r.tier === m.tier : "",
+      r.topic, m.topic ?? "", labeled ? r.topic === (m.topic ?? "") : "",
+      r.events.join("|"), m.events.join("|"), labeled ? sameSet(r.events, m.events) : "",
+      r.summary, r.extraction, r.chunks, r.notes,
+      r.accepted ? true : "", it.claude?.attention ?? "", it.claude?.tier ?? "", it.claude?.topic ?? "", (it.claude?.events ?? []).join("|"), it.claude?.note ?? ""];
+  });
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = [cols, ...rows].map((row) => row.map(cell).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = DATA.name + ".csv";
+  a.click();
+}
+
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+document.getElementById("filter").onchange = (e) => {
+  filter = e.target.value;
+  if (!inFilter(DATA.items[current])) { const first = DATA.items.findIndex(inFilter); if (first >= 0) current = first; }
+  render();
+};
+document.getElementById("picker").onchange = (e) => go(Number(e.target.value));
+document.getElementById("export").onclick = exportCsv;
+document.addEventListener("keydown", (e) => {
+  if (["TEXTAREA", "INPUT", "SELECT"].includes(e.target.tagName)) return;
+  if (e.key === "j") step(1);
+  if (e.key === "k") step(-1);
+});
+render();
+</script>
+</body>
+</html>
