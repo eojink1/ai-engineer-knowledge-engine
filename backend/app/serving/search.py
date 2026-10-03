@@ -1,4 +1,3 @@
-import math
 import re
 import time
 from dataclasses import dataclass
@@ -24,20 +23,13 @@ class Candidate:
     vector_similarity: float | None = None
     keyword_score: float | None = None
     keyword_normalized: float | None = None
-    recency_score: float = 0
     combined_score: float = 0
 
 
 class SearchService:
-    def __init__(
-        self, db: Session, *, as_of: datetime | None = None, recency_weight: float = 0.15
-    ) -> None:
-        """as_of: the date recency is measured from. Evaluations pass the snapshot date so the
-        same search ranks the same way on any day; the app leaves it unset for "now"."""
+    def __init__(self, db: Session) -> None:
         self.db = db
         self.embedding_service = EmbeddingService()
-        self.as_of = as_of
-        self.recency_weight = recency_weight
 
     def search(self, request: SearchRequest) -> SearchResponse:
         started = time.perf_counter()
@@ -113,7 +105,6 @@ class SearchService:
                 chunk=chunk,
                 document=document,
                 vector_similarity=round(1 - float(row_distance), 4),
-                recency_score=self._recency_score(document),
             )
             for chunk, document, row_distance in rows
         ]
@@ -144,7 +135,6 @@ class SearchService:
                     chunk=chunk,
                     document=document,
                     keyword_score=round(score, 4),
-                    recency_score=self._recency_score(document),
                 )
             )
 
@@ -244,11 +234,9 @@ class SearchService:
             if search_mode == "keyword":
                 candidate.combined_score = keyword_score
                 return candidate.combined_score
-            candidate.combined_score = (
-                (0.60 * vector_score)
-                + (0.25 * keyword_score)
-                + (self.recency_weight * candidate.recency_score)
-            )
+            # No recency term: inside a time window every article is recent, and across all
+            # time it ranked recent off-topic posts above older answers (docs/EVALUATION.md).
+            candidate.combined_score = (0.60 * vector_score) + (0.25 * keyword_score)
             return candidate.combined_score
 
         return sorted(candidates, key=score, reverse=True)
@@ -271,7 +259,6 @@ class SearchService:
             vector_similarity=candidate.vector_similarity,
             keyword_score=candidate.keyword_score,
             combined_score=round(candidate.combined_score, 4),
-            recency_score=round(candidate.recency_score, 4),
             published_at=candidate.document.published_at,
             tool=get_source(candidate.document.source_name).tool,
             event_types=list(candidate.document.event_types or []),
@@ -303,18 +290,6 @@ class SearchService:
         if request.published_before:
             stmt = stmt.where(Document.published_at <= self._naive_utc(request.published_before))
         return stmt
-
-    def _recency_score(self, document: Document) -> float:
-        if not document.published_at:
-            return 0
-        published = document.published_at
-        if published.tzinfo is None:
-            published = published.replace(tzinfo=timezone.utc)
-        as_of = self.as_of or datetime.now(timezone.utc)
-        if as_of.tzinfo is None:
-            as_of = as_of.replace(tzinfo=timezone.utc)
-        age_days = max(0.0, (as_of - published).total_seconds() / 86400)
-        return round(math.exp(-age_days / 21), 4)
 
     def _naive_utc(self, value: datetime) -> datetime:
         if value.tzinfo is not None:

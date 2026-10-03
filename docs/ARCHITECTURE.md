@@ -12,7 +12,7 @@ update_sources.yml  ->  collector (scheduled job)
   -> chunk original text -> embed -> PostgreSQL + pgvector
 
 React feed   -> GET /updates  (visible, ranked articles)
-Q&A panel    -> POST /ask     (vector + keyword + recency search -> cited answer)
+Q&A panel    -> POST /ask     (vector + keyword search -> cited answer)
 ```
 
 The collector is a scheduled job, not part of the API process. In production it runs
@@ -42,7 +42,7 @@ stored article is kept.
 importance = 80% freshness + 20% content detail
 freshness  = exp(-age_days / 21)
 
-retrieval  = 60% vector relevance + 25% keyword relevance + 15% recency
+retrieval  = 60% vector relevance + 25% keyword relevance (recency removed, see EVALUATION.md)
 ```
 
 Final retrieval is capped at two chunks per article so one long post cannot fill the

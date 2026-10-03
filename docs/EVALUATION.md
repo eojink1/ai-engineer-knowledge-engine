@@ -13,7 +13,6 @@
 - Retrieved chunks fall inside the requested publication range.
 - Retrieved tools and categories respect active filters.
 - Exact release terms are recoverable through keyword or hybrid search.
-- Recent evidence receives a visible recency score.
 - Several results do not merely repeat chunks from one release when alternatives exist.
 
 ## Answer Checks
@@ -50,6 +49,7 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
 | 2026-10-03 | experiment | hybrid, recency weight 0 | 0.63 | 0.53 | 0.89 | All-time questions 0.62 → 0.72; week and month unchanged |
 | 2026-10-03 | experiment | hybrid, time words ("this month", "this week") removed from the query | 0.60 | 0.51 | 0.85 | Month questions 0.52 → 0.56; no effect on vector search |
 | 2026-10-03 | experiment | hybrid, both of the above | 0.65 | 0.55 | 0.89 | Better than baseline, p < 0.05; ties vector only |
+| 2026-10-03 | (this commit) | hybrid without recency (0.60 vector + 0.25 keyword), new app default | 0.62 | 0.52 | 0.89 | Recency removed from ranking |
 
 **Findings from the baseline**
 - Lookups are easy for every mode (nDCG 0.88–0.97). Broad what's-new and problem questions are

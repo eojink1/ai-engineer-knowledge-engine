@@ -1,5 +1,3 @@
-import math
-from datetime import datetime
 from types import SimpleNamespace
 
 from sqlalchemy import select
@@ -159,11 +157,3 @@ def test_contextual_retrieval_requires_explicit_inclusion() -> None:
     assert "contextual" in contextual_sql
     assert "excluded" not in contextual_sql
 
-
-def test_recency_is_measured_from_the_reference_date_not_today():
-    service = SearchService.__new__(SearchService)
-    service.as_of = datetime(2026, 10, 3)
-    document = SimpleNamespace(published_at=datetime(2026, 9, 12))  # 21 days earlier
-
-    # Same score whatever today's date is, so evaluation runs are repeatable.
-    assert service._recency_score(document) == round(math.exp(-1), 4)

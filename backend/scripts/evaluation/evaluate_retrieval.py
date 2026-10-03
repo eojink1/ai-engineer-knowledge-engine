@@ -35,9 +35,7 @@ CONFIGS = {
     "hybrid": {"mode": "hybrid"},
     "vector": {"mode": "vector"},
     "keyword": {"mode": "keyword"},
-    "hybrid-no-recency": {"mode": "hybrid", "recency_weight": 0.0},
     "hybrid-no-time-words": {"mode": "hybrid", "strip_time_words": True},
-    "hybrid-no-recency-no-time-words": {"mode": "hybrid", "recency_weight": 0.0, "strip_time_words": True},
     "vector-no-time-words": {"mode": "vector", "strip_time_words": True},
 }
 # The window filter already scopes the dates, so these words only add noise to the search text.
@@ -102,7 +100,7 @@ def main() -> None:
     with SessionLocal() as db:
         for mode in args.configs:
             config = CONFIGS[mode]
-            service = SearchService(db, as_of=as_of, recency_weight=config.get("recency_weight", 0.15))
+            service = SearchService(db)
             returned[mode] = {q["id"]: search_articles(service, q, config, as_of) for q in questions}
             # ranx ranks by score; give each article a score that keeps its search order.
             runs[mode] = {

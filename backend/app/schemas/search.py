@@ -65,7 +65,6 @@ class RetrievedChunk(BaseModel):
     vector_similarity: float | None = None
     keyword_score: float | None = None
     combined_score: float | None = None
-    recency_score: float | None = None
     published_at: datetime | None = None
     tool: str | None = None
     event_types: list[str] = Field(default_factory=list)
