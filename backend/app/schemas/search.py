@@ -18,8 +18,9 @@ def normalize_list(value: object, *, lowercase: bool = False) -> object:
     return list(dict.fromkeys(normalized)) or None
 
 
-class SearchRequest(BaseModel):
-    query: str
+class SearchFilters(BaseModel):
+    """What to search and how; shared by search and question requests."""
+
     top_k: int = Field(default=6, ge=1, le=20)
     source_names: list[str] | None = None
     tools: list[str] | None = None
@@ -27,11 +28,9 @@ class SearchRequest(BaseModel):
     event_types: list[str] | None = None
     source_types: list[str] | None = None
     include_contextual: bool = False
-    collection: Literal["updates"] = "updates"
     published_after: datetime | None = None
     published_before: datetime | None = None
     search_mode: Literal["vector", "keyword", "hybrid"] = "hybrid"
-    retrieval_strategy: Literal["standard", "source_balanced"] = "standard"
 
     @field_validator(
         "source_names",
@@ -48,6 +47,10 @@ class SearchRequest(BaseModel):
     @classmethod
     def validate_tools(cls, value: object) -> object:
         return normalize_list(value)
+
+
+class SearchRequest(SearchFilters):
+    query: str
 
 
 class RetrievedChunk(BaseModel):

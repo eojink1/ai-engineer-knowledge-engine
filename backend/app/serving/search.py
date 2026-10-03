@@ -45,10 +45,7 @@ class SearchService:
         embedding_ms = self._elapsed_ms(embedding_started)
 
         retrieval_started = time.perf_counter()
-        if request.retrieval_strategy == "source_balanced":
-            candidates = self._source_balanced_candidates(request, query_embedding)
-        else:
-            candidates = self._standard_candidates(request, query_embedding)
+        candidates = self._candidates(request, query_embedding)
         retrieval_ms = self._elapsed_ms(retrieval_started)
 
         ranked_candidates = self._rank_candidates(candidates, request.search_mode)
@@ -68,7 +65,7 @@ class SearchService:
             ),
         )
 
-    def _standard_candidates(
+    def _candidates(
         self,
         request: SearchRequest,
         query_embedding: list[float] | None,
@@ -89,38 +86,6 @@ class SearchService:
                     candidates[str(candidate.chunk.id)] = candidate
 
         return list(candidates.values())
-
-    def _source_balanced_candidates(
-        self,
-        request: SearchRequest,
-        query_embedding: list[float] | None,
-    ) -> list[Candidate]:
-        sources = request.source_names or self._available_sources(request.include_contextual)
-        if not sources:
-            return self._standard_candidates(request, query_embedding)
-
-        merged: dict[str, Candidate] = {}
-        per_source_k = max(2, min(6, request.top_k))
-        for source in sources:
-            source_request = request.model_copy(
-                update={
-                    "source_names": [source],
-                    "top_k": per_source_k,
-                    "retrieval_strategy": "standard",
-                }
-            )
-            for candidate in self._standard_candidates(source_request, query_embedding):
-                existing = merged.get(str(candidate.chunk.id))
-                if existing:
-                    existing.vector_similarity = max_optional(
-                        existing.vector_similarity,
-                        candidate.vector_similarity,
-                    )
-                    existing.keyword_score = max_optional(existing.keyword_score, candidate.keyword_score)
-                else:
-                    merged[str(candidate.chunk.id)] = candidate
-
-        return list(merged.values())
 
     def _vector_candidates(
         self,
@@ -353,19 +318,6 @@ class SearchService:
             value = value.astimezone(timezone.utc).replace(tzinfo=None)
         return value
 
-    def _available_sources(self, include_contextual: bool = False) -> list[str]:
-        return list(
-            self.db.scalars(
-                select(Document.source_name)
-                .where(
-                    visible_article_clause(
-                        include_contextual=include_contextual,
-                    )
-                )
-                .distinct()
-            ).all()
-        )
-
     def _diversify_documents(
         self,
         candidates: list[Candidate],
@@ -402,10 +354,3 @@ class SearchService:
     def _elapsed_ms(self, started: float) -> int:
         return int((time.perf_counter() - started) * 1000)
 
-
-def max_optional(left: float | None, right: float | None) -> float | None:
-    if left is None:
-        return right
-    if right is None:
-        return left
-    return max(left, right)

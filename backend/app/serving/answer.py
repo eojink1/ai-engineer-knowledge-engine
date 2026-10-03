@@ -9,7 +9,7 @@ from app.core.settings import settings
 from app.core.model_usage import reported_cost
 from app.core.structured_logging import get_logger, log_event
 from app.schemas.ask import AnswerMetrics, AskRequest, AskResponse, Citation
-from app.schemas.search import SearchRequest
+from app.schemas.search import SearchFilters, SearchRequest
 from app.serving.search import SearchService
 
 
@@ -23,23 +23,8 @@ class AnswerService:
 
     def answer(self, request: AskRequest) -> AskResponse:
         started = time.perf_counter()
-        retrieval = SearchService(self.db).search(
-            SearchRequest(
-                query=request.question,
-                top_k=request.top_k,
-                source_names=request.source_names,
-                tools=request.tools,
-                categories=request.categories,
-                event_types=request.event_types,
-                source_types=request.source_types,
-                include_contextual=request.include_contextual,
-                collection=request.collection,
-                published_after=request.published_after,
-                published_before=request.published_before,
-                search_mode=request.search_mode,
-                retrieval_strategy=request.retrieval_strategy,
-            )
-        )
+        filters = request.model_dump(include=set(SearchFilters.model_fields))
+        retrieval = SearchService(self.db).search(SearchRequest(query=request.question, **filters))
 
         warning = self._retrieval_warning(retrieval.results, request.min_similarity)
         if warning:
@@ -224,8 +209,6 @@ class AnswerService:
         return str(getattr(chunk, "document_id", ""))
 
     def _requires_document_diversity(self, request: AskRequest) -> bool:
-        if request.retrieval_strategy == "source_balanced":
-            return True
         if request.source_names and len(request.source_names) > 1:
             return True
         return bool(

@@ -2,13 +2,10 @@ import math
 from datetime import datetime
 from types import SimpleNamespace
 
-import pytest
-from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
 from app.db.models import Chunk, Document
-from app.schemas.ask import AskRequest
 from app.schemas.search import SearchRequest
 from app.serving.search import Candidate, SearchService
 
@@ -113,7 +110,7 @@ def test_update_retrieval_only_queries_visible_documents() -> None:
     service = SearchService.__new__(SearchService)
     statement = service._apply_filters(
         select(Chunk, Document).join(Document, Chunk.document_id == Document.id),
-        SearchRequest(query="agents", collection="updates", search_mode="keyword"),
+        SearchRequest(query="agents", search_mode="keyword"),
     )
 
     sql = str(
@@ -130,27 +127,17 @@ def test_update_retrieval_only_queries_visible_documents() -> None:
     assert "documents.relevance_tier IS NULL" not in sql
 
 
-def test_search_and_answers_accept_only_article_collection() -> None:
-    assert SearchRequest(query="agents").collection == "updates"
-    assert AskRequest(question="What changed?").collection == "updates"
-    with pytest.raises(ValidationError):
-        SearchRequest(query="agents", collection="docs")
-    with pytest.raises(ValidationError):
-        AskRequest(question="What changed?", collection="all")
-
-
 def test_contextual_retrieval_requires_explicit_inclusion() -> None:
     service = SearchService.__new__(SearchService)
     base = select(Chunk, Document).join(Document, Chunk.document_id == Document.id)
     default_statement = service._apply_filters(
         base,
-        SearchRequest(query="agents", collection="updates", search_mode="keyword"),
+        SearchRequest(query="agents", search_mode="keyword"),
     )
     contextual_statement = service._apply_filters(
         base,
         SearchRequest(
             query="agents",
-            collection="updates",
             search_mode="keyword",
             include_contextual=True,
         ),
