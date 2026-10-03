@@ -24,8 +24,35 @@
 - The answer identifies insufficient evidence rather than using ungrounded model knowledge.
 - Statements about recency are supported by publication dates in context.
 
-## Next Evaluation Work
+## Retrieval Results
 
-The earlier benchmark, scripts and reports were removed to start over. Rebuild with a dated
-corpus snapshot and a question set with exact relevant-document judgments, then run
-deterministic retrieval checks before grading answers by hand.
+Search is scored against the golden set (`backend/data/golden/`) on a frozen corpus snapshot
+(`backend/data/snapshots/`), with `backend/scripts/evaluation/evaluate_retrieval.py`. Each
+question is searched the way the Ask box searches it: its time window (this week, this month,
+all time) measured back from the snapshot date. Scores are per article, top 6 results.
+
+- **nDCG@6** (headline): are the most important articles near the top? 1.0 = best possible order.
+- **Recall@6**: share of the relevant articles that reach the top 6.
+- **MRR**: how high the first relevant article ranks.
+- **p**: paired t-test on nDCG against the row being compared; with ~40 questions only clear
+  differences reach p < 0.05.
+
+Golden set `questions_2026-10-03` (39 questions: 24 what's-new, 10 problem, 5 lookup), snapshot
+corpus_hash `3822c7c6`. Judgments are drafts by Claude; a human spot-check of 10 questions is
+pending.
+
+| Date | Commit | Config | nDCG@6 | Recall@6 | MRR | Notes |
+|---|---|---|---|---|---|---|
+| 2026-10-03 | `a5c76b5` | hybrid (0.60 vector + 0.25 keyword + 0.15 recency), app default | 0.59 | 0.48 | 0.85 | Baseline |
+| 2026-10-03 | `a5c76b5` | vector only | 0.65 | 0.54 | 0.90 | Better than hybrid, p < 0.05 |
+| 2026-10-03 | `a5c76b5` | keyword only (in-Python term matching) | 0.51 | 0.45 | 0.73 | |
+
+**Findings from the baseline**
+- Lookups are easy for every mode (nDCG 0.88–0.97). Broad what's-new and problem questions are
+  where search is weak (0.49–0.62).
+- Vector and keyword search win on different questions (vector best on 16, keyword on 8), but the
+  hybrid score mix scores below both on 7 questions: the fusion is the weak link (steps 7c, 7d).
+- Roundup posts act as hubs: "New in LangSmith: Engine v2…" is returned for 12 of 39 questions and
+  relevant for 3.
+- Six chunks with at most two per article show only 4.2 articles on average; 47 of 105 "answers
+  it" articles never appear.
