@@ -29,9 +29,12 @@ class Candidate:
 
 
 class SearchService:
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, *, as_of: datetime | None = None) -> None:
+        """as_of: the date recency is measured from. Evaluations pass the snapshot date so the
+        same search ranks the same way on any day; the app leaves it unset for "now"."""
         self.db = db
         self.embedding_service = EmbeddingService()
+        self.as_of = as_of
 
     def search(self, request: SearchRequest) -> SearchResponse:
         started = time.perf_counter()
@@ -339,7 +342,10 @@ class SearchService:
         published = document.published_at
         if published.tzinfo is None:
             published = published.replace(tzinfo=timezone.utc)
-        age_days = max(0.0, (datetime.now(timezone.utc) - published).total_seconds() / 86400)
+        as_of = self.as_of or datetime.now(timezone.utc)
+        if as_of.tzinfo is None:
+            as_of = as_of.replace(tzinfo=timezone.utc)
+        age_days = max(0.0, (as_of - published).total_seconds() / 86400)
         return round(math.exp(-age_days / 21), 4)
 
     def _naive_utc(self, value: datetime) -> datetime:
