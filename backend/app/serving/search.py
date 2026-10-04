@@ -1,9 +1,9 @@
-import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import Text, cast, func, literal_column, select
+from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import Session
 
 from app.db.models import Chunk, Document
@@ -14,6 +14,8 @@ from app.sources import (
     get_source,
     source_slugs_with,
 )
+
+ENGLISH = literal_column("'english'")
 
 
 @dataclass
@@ -110,113 +112,25 @@ class SearchService:
         ]
 
     def _keyword_candidates(self, request: SearchRequest, limit: int) -> list[Candidate]:
-        terms = self._keyword_terms(request.query)
-        if not terms:
-            return []
-
+        """Postgres full-text search: stemmed words, English stop words dropped, ranked by
+        how often and how close together the question's words appear (ts_rank_cd)."""
+        # plainto_tsquery requires every word ("&"); natural questions rarely match all of them,
+        # so any word may match ("|") and the ranking sorts out the rest.
+        any_word = func.replace(cast(func.plainto_tsquery(ENGLISH, request.query), Text), "&", "|")
+        query = cast(any_word, TSQUERY)
+        rank = func.ts_rank_cd(Chunk.search_vector, query)
         stmt = self._apply_filters(
-            select(Chunk, Document).join(Document, Chunk.document_id == Document.id),
+            select(Chunk, Document, rank.label("rank"))
+            .join(Document, Chunk.document_id == Document.id)
+            .where(Chunk.search_vector.op("@@")(query))
+            .order_by(rank.desc())
+            .limit(limit),
             request,
         )
-
-        candidates: list[Candidate] = []
-        for chunk, document in self.db.execute(stmt).all():
-            score = self._keyword_match_score(
-                request.query,
-                terms,
-                str(document.title or ""),
-                str(chunk.content or ""),
-            )
-            if score == 0:
-                continue
-
-            candidates.append(
-                Candidate(
-                    chunk=chunk,
-                    document=document,
-                    keyword_score=round(score, 4),
-                )
-            )
-
-        return sorted(candidates, key=lambda candidate: candidate.keyword_score or 0, reverse=True)[
-            :limit
+        return [
+            Candidate(chunk=chunk, document=document, keyword_score=round(float(score), 4))
+            for chunk, document, score in self.db.execute(stmt).all()
         ]
-
-    def _keyword_terms(self, query: str) -> list[str]:
-        stop_words = {
-            "about",
-            "across",
-            "all",
-            "and",
-            "are",
-            "best",
-            "compare",
-            "changed",
-            "change",
-            "candidate",
-            "docs",
-            "documents",
-            "did",
-            "does",
-            "for",
-            "from",
-            "how",
-            "mentioning",
-            "principal",
-            "published",
-            "release",
-            "releases",
-            "show",
-            "the",
-            "update",
-            "updates",
-            "what",
-            "when",
-            "where",
-            "which",
-            "with",
-            "work",
-            "would",
-        }
-        terms = [
-            {
-                "fixed": "fix",
-                "fixes": "fix",
-                "fixing": "fix",
-            }.get(term, term)
-            for term in re.findall(r"[a-z0-9+]+", self._normalize_keyword_text(query))
-            if len(term) > 2 and term not in stop_words
-        ]
-        return list(dict.fromkeys(terms))
-
-    def _normalize_keyword_text(self, value: str) -> str:
-        normalized = re.sub(r"[-_/]+", " ", value.lower())
-        return " ".join(normalized.split())
-
-    def _keyword_match_score(
-        self,
-        query: str,
-        terms: list[str],
-        title: str,
-        content: str,
-    ) -> float:
-        if not terms:
-            return 0
-        normalized_title = self._normalize_keyword_text(title)
-        normalized_content = self._normalize_keyword_text(content)
-        title_matches = sum(term in normalized_title for term in terms)
-        content_matches = sum(term in normalized_content for term in terms)
-        phrase = self._normalize_keyword_text(query)
-        phrase_bonus = 0.5 if phrase in f"{normalized_title}\n{normalized_content}" else 0
-        # Title matches are strong document-identity evidence. Counting them
-        # separately prevents long changelogs from outranking a sparse exact release
-        # merely because the changelog repeats more generic query terms.
-        return round(
-            (content_matches / len(terms))
-            + (title_matches / len(terms))
-            + phrase_bonus,
-            4,
-        )
 
     def _rank_candidates(self, candidates: list[Candidate], search_mode: str) -> list[Candidate]:
         max_keyword = max((candidate.keyword_score or 0 for candidate in candidates), default=0)
@@ -325,8 +239,8 @@ class SearchService:
         return selected
 
     def _is_title_only_candidate(self, candidate: Candidate) -> bool:
-        title = self._normalize_keyword_text(candidate.document.title or "")
-        content = self._normalize_keyword_text(candidate.chunk.content or "")
+        title = " ".join((candidate.document.title or "").lower().split())
+        content = " ".join((candidate.chunk.content or "").lower().split())
         return bool(title and content == title)
 
     def _elapsed_ms(self, started: float) -> int:

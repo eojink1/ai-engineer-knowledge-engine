@@ -21,7 +21,7 @@ def test_model_metadata_matches_baseline_tables_and_indexes() -> None:
         "chunks_document_id_idx",
         "chunks_content_hash_idx",
         "chunks_embedding_hnsw_idx",
-        "chunks_content_fts_idx",
+        "chunks_search_vector_idx",
         "collection_source_runs_source_finished_idx",
     }
 

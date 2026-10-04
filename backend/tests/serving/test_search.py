@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
@@ -43,65 +44,18 @@ def test_retrieval_skips_title_only_chunks_when_document_has_substantive_candida
     assert selected[0].chunk.content.endswith("Detailed change.")
 
 
-def test_keyword_scoring_rewards_distinctive_title_matches() -> None:
+def test_keyword_search_uses_postgres_full_text_search_with_any_word_matching() -> None:
+    db = MagicMock()
+    db.execute.return_value.all.return_value = []
     service = SearchService.__new__(SearchService)
-    query = "Which vLLM release candidate fixed P/D with the DP Supervisor?"
-    terms = service._keyword_terms(query)
+    service.db = db
 
-    exact_score = service._keyword_match_score(
-        query,
-        terms,
-        "v0.24.0rc2: Fix P/D with DP Supervisor",
-        "Fix P/D with DP Supervisor.",
-    )
-    long_changelog_score = service._keyword_match_score(
-        query,
-        terms,
-        "v0.24.0",
-        "The vLLM release contains many fixes, including DP Supervisor changes.",
-    )
+    service._keyword_candidates(SearchRequest(query="How can agents use databases?"), limit=10)
 
-    assert exact_score > long_changelog_score
-
-
-def test_keyword_terms_drop_generic_update_language() -> None:
-    service = SearchService.__new__(SearchService)
-
-    terms = service._keyword_terms("What did OpenAI announce in the GPT-Live update?")
-
-    assert terms == ["openai", "announce", "gpt", "live"]
-
-
-def test_keyword_normalization_treats_common_separators_as_spaces() -> None:
-    service = SearchService.__new__(SearchService)
-
-    terms = service._keyword_terms(
-        "Compare agent-security, agent_security, and agent/security."
-    )
-
-    assert terms == ["agent", "security"]
-
-
-def test_keyword_scoring_matches_hyphenated_query_to_spaced_title() -> None:
-    service = SearchService.__new__(SearchService)
-    query = "DeepMind agent-security"
-    terms = service._keyword_terms(query)
-
-    hyphenated_score = service._keyword_match_score(
-        query,
-        terms,
-        "DeepMind Agent-Security",
-        "",
-    )
-    spaced_score = service._keyword_match_score(
-        query,
-        terms,
-        "DeepMind Agent Security",
-        "",
-    )
-
-    assert spaced_score == hyphenated_score
-    assert spaced_score > 0
+    sql = str(db.execute.call_args.args[0].compile(dialect=postgresql.dialect()))
+    assert "chunks.search_vector @@" in sql
+    assert "replace(CAST(plainto_tsquery('english'" in sql
+    assert "ts_rank_cd(" in sql
 
 
 def test_update_retrieval_only_queries_visible_documents() -> None:

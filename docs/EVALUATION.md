@@ -49,7 +49,11 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
 | 2026-10-03 | experiment | hybrid, recency weight 0 | 0.63 | 0.53 | 0.89 | All-time questions 0.62 → 0.72; week and month unchanged |
 | 2026-10-03 | experiment | hybrid, time words ("this month", "this week") removed from the query | 0.60 | 0.51 | 0.85 | Month questions 0.52 → 0.56; no effect on vector search |
 | 2026-10-03 | experiment | hybrid, both of the above | 0.65 | 0.55 | 0.89 | Better than baseline, p < 0.05; ties vector only |
-| 2026-10-03 | (this commit) | hybrid without recency (0.60 vector + 0.25 keyword), new app default | 0.62 | 0.52 | 0.89 | Recency removed from ranking |
+| 2026-10-03 | `082d48f` | hybrid without recency (0.60 vector + 0.25 keyword), new app default | 0.62 | 0.52 | 0.89 | Recency removed from ranking |
+| 2026-10-03 | experiment | keyword only, Postgres full-text search (any word, `ts_rank_cd`) | 0.40 | | | Hybrid with it: 0.62, same as the old scorer |
+| 2026-10-03 | experiment | keyword only, BM25 (title + content) | 0.48 | | | Hybrid with it: 0.65; not adopted |
+| 2026-10-03 | (this commit) | keyword only, Postgres full-text search, title weight A, content weight D | 0.43 | 0.40 | 0.62 | Stored `search_vector` column: 9 ms per query vs ~550 ms computing vectors per query |
+| 2026-10-03 | (this commit) | hybrid with title-weighted full-text search, new app default | 0.65 | 0.54 | 0.89 | Ties vector only (0.65) |
 
 **Findings from the baseline**
 - Lookups are easy for every mode (nDCG 0.88–0.97). Broad what's-new and problem questions are
@@ -66,3 +70,13 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
   ranks recent off-topic posts above older answers (e.g. q34, databases).
 - Time words in the query hurt only the keyword side, which matched "month" and "week" literally
   and favored roundup posts.
+
+**Findings from the keyword-search experiments**
+- The old in-Python scorer did best on its own (0.51), but every keyword component gives hybrid
+  0.62–0.66: none beats vector search alone by a meaningful margin.
+- Weighting title words lifts both keyword only (0.40 → 0.43) and hybrid (0.62 → 0.65), mostly by
+  reordering: every article it moved into the keyword top 6 has a title matching the question, and
+  31% of them are relevant vs 17% of those pushed out (hybrid: 45% vs 25%). Recall barely moves,
+  4 relevant articles without a matching title dropped out, and per question it is up 14 / down 11
+  (keyword), so the gain is modest.
+- The keyword side is not the bottleneck; the weighted-sum fusion is (step 7d, RRF).

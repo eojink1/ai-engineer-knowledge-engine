@@ -15,7 +15,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.sql import func
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -122,11 +122,7 @@ class Chunk(Base):
             postgresql_using="hnsw",
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
-        Index(
-            "chunks_content_fts_idx",
-            func.to_tsvector(literal_column("'english'"), literal_column("content")),
-            postgresql_using="gin",
-        ),
+        Index("chunks_search_vector_idx", "search_vector", postgresql_using="gin"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -136,5 +132,16 @@ class Chunk(Base):
     embedding: Mapped[list[float]] = mapped_column(Vector(1536))
     token_count: Mapped[int] = mapped_column(Integer)
     content_hash: Mapped[str] = mapped_column(String(128))
+    # Title words weigh more than body words in keyword search; filled by chunk_search_vector.
+    search_vector: Mapped[str] = mapped_column(TSVECTOR)
 
     document: Mapped[Document] = relationship(back_populates="chunks")
+
+
+def chunk_search_vector(title, content):
+    """The chunk's full-text search vector: title at weight A, content at weight D.
+    Migration 20261003_0018 backfills with the same expression."""
+    english = literal_column("'english'")
+    return func.setweight(func.to_tsvector(english, title), literal_column("'A'")).op("||")(
+        func.setweight(func.to_tsvector(english, content), literal_column("'D'"))
+    )

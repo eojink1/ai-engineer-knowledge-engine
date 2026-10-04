@@ -6,7 +6,7 @@ import uuid
 from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Chunk, Document
+from app.db.models import Chunk, Document, chunk_search_vector
 from app.ingestion.candidate import ArticleCandidate
 
 
@@ -93,6 +93,7 @@ def add_chunks(db: Session, document: Document, chunks, embeddings) -> int:
                 embedding=embedding,
                 token_count=chunk.token_count,
                 content_hash=hashlib.sha256(chunk.content.encode("utf-8")).hexdigest(),
+                search_vector=chunk_search_vector(document.title, chunk.content),
             )
         )
     return len(chunks)
