@@ -22,13 +22,13 @@ def candidate(
     )
 
 
-def test_retrieval_limits_chunks_per_document():
+def test_retrieval_returns_one_chunk_per_article():
     service = SearchService.__new__(SearchService)
-    candidates = [candidate("a"), candidate("a"), candidate("a"), candidate("b"), candidate("c")]
+    candidates = [candidate("a"), candidate("a"), candidate("b"), candidate("c"), candidate("d")]
 
-    selected = service._diversify_documents(candidates, limit=4, max_per_document=2)
+    selected = service._best_chunk_per_article(candidates, limit=3)
 
-    assert [item.document.id for item in selected] == ["a", "a", "b", "c"]
+    assert [item.document.id for item in selected] == ["a", "b", "c"]
 
 
 def test_retrieval_skips_title_only_chunks_when_document_has_substantive_candidates():
@@ -39,7 +39,7 @@ def test_retrieval_skips_title_only_chunks_when_document_has_substantive_candida
         candidate("b", title="Release B", content="Release B"),
     ]
 
-    selected = service._diversify_documents(candidates, limit=3, max_per_document=2)
+    selected = service._best_chunk_per_article(candidates, limit=3)
 
     assert [item.document.id for item in selected] == ["a", "b"]
     assert selected[0].chunk.content.endswith("Detailed change.")

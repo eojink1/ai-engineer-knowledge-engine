@@ -56,7 +56,8 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
 | 2026-10-03 | `4c5f0f7` | hybrid with title-weighted full-text search | 0.65 | 0.54 | 0.89 | Ties vector only (0.65) |
 | 2026-10-03 | experiment | hybrid, RRF (k=60), vector and keyword equal | 0.65 | 0.55 | 0.89 | Week 0.60 → 0.63; problem questions 0.63 → 0.60 |
 | 2026-10-03 | experiment | hybrid, RRF, vector rank weighted 2× / 3× | 0.66 / 0.66 | 0.56 / 0.55 | 0.90 / 0.90 | |
-| 2026-10-03 | (this commit) | hybrid, RRF, vector rank weighted 1.5×, new app default | 0.67 | 0.56 | 0.91 | Best of the sweep; not significant vs weighted sum or vector only |
+| 2026-10-03 | `c249d84` | hybrid, RRF, vector rank weighted 1.5× | 0.67 | 0.56 | 0.91 | Best of the sweep; not significant vs weighted sum or vector only |
+| 2026-10-03 | (this commit) | hybrid, 1 chunk per article (was 2), new app default | 0.72 | 0.64 | 0.91 | Better than 2 per article, p < 0.001 (16 questions up, 0 down); vector 0.69, keyword 0.49 |
 
 **Findings from the baseline**
 - Lookups are easy for every mode (nDCG 0.88–0.97). Broad what's-new and problem questions are
@@ -92,3 +93,10 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
   found by both lists push out good vector-only results. Weighting vector rank 1.5× recovers them.
 - Every fusion scores 0.65–0.67, none significantly apart: how the lists are merged barely
   matters. The limit is what the lists hold and the ~4.2 distinct articles in the top 6.
+
+**Findings from one chunk per article**
+- Six results now show six articles instead of ~4.2, so more relevant articles reach the top 6:
+  recall 0.56 → 0.64. No question got worse.
+- With article slots no longer wasted, hybrid pulls ahead of vector only (0.72 vs 0.69), most on
+  problem (0.71 vs 0.63) and all-time questions (0.79 vs 0.73).
+- Not measured: the answer model now sees one chunk per article instead of up to two.

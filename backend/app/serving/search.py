@@ -46,7 +46,7 @@ class SearchService:
         retrieval_ms = self._elapsed_ms(retrieval_started)
 
         ranked_candidates = self._rank_candidates(candidates, request.search_mode)
-        selected_candidates = self._diversify_documents(ranked_candidates, request.top_k)
+        selected_candidates = self._best_chunk_per_article(ranked_candidates, request.top_k)
         results = [
             self._to_retrieved_chunk(candidate)
             for candidate in selected_candidates
@@ -222,14 +222,11 @@ class SearchService:
             value = value.astimezone(timezone.utc).replace(tzinfo=None)
         return value
 
-    def _diversify_documents(
-        self,
-        candidates: list[Candidate],
-        limit: int,
-        max_per_document: int = 2,
-    ) -> list[Candidate]:
+    def _best_chunk_per_article(self, candidates: list[Candidate], limit: int) -> list[Candidate]:
+        """The highest-ranked chunk of each article, so `limit` results are `limit` articles.
+        Two chunks per article showed only ~4.2 articles in 6 results (docs/EVALUATION.md)."""
         selected: list[Candidate] = []
-        counts: dict[str, int] = {}
+        seen: set[str] = set()
         documents_with_substantive_chunks = {
             str(candidate.document.id)
             for candidate in candidates
@@ -237,15 +234,13 @@ class SearchService:
         }
         for candidate in candidates:
             document_id = str(candidate.document.id)
-            if (
+            if document_id in seen or (
                 document_id in documents_with_substantive_chunks
                 and self._is_title_only_candidate(candidate)
             ):
                 continue
-            if counts.get(document_id, 0) >= max_per_document:
-                continue
             selected.append(candidate)
-            counts[document_id] = counts.get(document_id, 0) + 1
+            seen.add(document_id)
             if len(selected) == limit:
                 break
         return selected
