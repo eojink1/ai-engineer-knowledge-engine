@@ -51,7 +51,6 @@ class AnswerService:
         context_chunks = self._context_chunks(
             retrieval.results,
             max_tokens=min(request.max_context_tokens, settings.max_context_tokens),
-            prefer_document_diversity=self._requires_document_diversity(request),
         )
         context = self._build_context(context_chunks)
         llm_started = time.perf_counter()
@@ -164,21 +163,10 @@ class AnswerService:
 
         return None
 
-    def _context_chunks(
-        self,
-        chunks,
-        max_tokens: int,
-        *,
-        prefer_document_diversity: bool = False,
-    ):
-        ordered_chunks = (
-            self._document_diverse_order(chunks)
-            if prefer_document_diversity
-            else list(chunks)
-        )
+    def _context_chunks(self, chunks, max_tokens: int):
         selected = []
         total_tokens = 0
-        for chunk in ordered_chunks:
+        for chunk in chunks:
             block = self._context_block(chunk, len(selected) + 1)
             if selected:
                 block = "\n\n---\n\n" + block
@@ -188,36 +176,6 @@ class AnswerService:
             selected.append(chunk)
             total_tokens += chunk_tokens
         return selected
-
-    def _document_diverse_order(self, chunks):
-        first_by_document = []
-        repeated_documents = []
-        seen: set[str] = set()
-        for chunk in chunks:
-            identity = self._context_document_identity(chunk)
-            if identity in seen:
-                repeated_documents.append(chunk)
-                continue
-            seen.add(identity)
-            first_by_document.append(chunk)
-        return [*first_by_document, *repeated_documents]
-
-    def _context_document_identity(self, chunk) -> str:
-        url = str(getattr(chunk, "url", "") or "").strip().lower().rstrip("/")
-        if url:
-            return url
-        return str(getattr(chunk, "document_id", ""))
-
-    def _requires_document_diversity(self, request: AskRequest) -> bool:
-        if request.source_names and len(request.source_names) > 1:
-            return True
-        return bool(
-            re.search(
-                r"\b(?:compare|comparison|versus|vs\.?|across)\b",
-                request.question,
-                flags=re.IGNORECASE,
-            )
-        )
 
     def _build_context(self, chunks) -> str:
         parts = []

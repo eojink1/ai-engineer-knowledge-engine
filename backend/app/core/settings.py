@@ -29,7 +29,6 @@ class Settings(BaseSettings):
     chat_model: str = "gpt-4.1-mini"
     max_completion_tokens: int = 500
     max_context_tokens: int = 3500
-    top_k: int = 6
     cors_origins: list[str] = ["http://localhost:5173"]
 
     @property

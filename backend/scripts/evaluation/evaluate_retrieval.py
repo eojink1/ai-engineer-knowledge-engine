@@ -8,7 +8,6 @@ count once, at its best rank). Reports go to data/eval/runs/ (gitignored).
 
 import argparse
 import json
-import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -36,19 +35,7 @@ CONFIGS = {
     "hybrid-no-rerank": {"mode": "hybrid", "rerank": False},
     "vector": {"mode": "vector", "rerank": False},
     "keyword": {"mode": "keyword", "rerank": False},
-    "hybrid-no-time-words": {"mode": "hybrid", "strip_time_words": True},
-    "vector-no-time-words": {"mode": "vector", "rerank": False, "strip_time_words": True},
 }
-# The window filter already scopes the dates, so these words only add noise to the search text.
-TIME_WORDS = re.compile(
-    r"\b(?:(?:this|last|past) (?:week|month|year)(?:'s)?|today|lately|recently|currently)\b,?", re.I
-)
-
-
-def strip_time_words(question: str) -> str:
-    return re.sub(r"\s+([?.,])", r"\1", " ".join(TIME_WORDS.sub("", question).split()))
-
-
 def check_snapshot(expected_hash: str) -> None:
     """Refuse to score a database that differs from the snapshot the judgments were made on."""
     with SessionLocal() as db:
@@ -60,12 +47,9 @@ def check_snapshot(expected_hash: str) -> None:
 
 def search_articles(service: SearchService, question: dict, config: dict, as_of: datetime) -> list[str]:
     days = WINDOW_DAYS.get(question["window"])
-    query = question["question"]
-    if config.get("strip_time_words"):
-        query = strip_time_words(query)
     response = service.search(
         SearchRequest(
-            query=query,
+            query=question["question"],
             top_k=TOP_K,
             search_mode=config["mode"],
             # The golden set judged core and contextual articles alike.

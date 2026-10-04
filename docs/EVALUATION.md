@@ -59,7 +59,8 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
 | 2026-10-03 | `c249d84` | hybrid, RRF, vector rank weighted 1.5× | 0.67 | 0.56 | 0.91 | Best of the sweep; not significant vs weighted sum or vector only |
 | 2026-10-03 | `4c982ea` | hybrid, 1 chunk per article (was 2) | 0.72 | 0.64 | 0.91 | Better than 2 per article, p < 0.001 (16 questions up, 0 down); vector 0.69, keyword 0.49 |
 | 2026-10-03 | experiment | hybrid + LLM reranker, prompt caps roundups at grade 1 | 0.77 | 0.69 | 0.91 | Demoted a relevant roundup (q12) yet promoted one elsewhere (q23) |
-| 2026-10-03 | (this commit) | hybrid + LLM reranker (gpt-4.1-mini grades the top 30 articles 0–3), new app default | 0.78 | 0.69 | 0.93 | Better than without, p < 0.05; 2 runs: 0.780, 0.777. ~1.7 s and ~5.3k tokens per search |
+| 2026-10-03 | `c5e11f2` | hybrid + LLM reranker (gpt-4.1-mini grades the top 30 articles 0–3), new app default | 0.78 | 0.69 | 0.93 | Better than without, p < 0.05; 2 runs: 0.780, 0.777. ~1.7 s and ~5.3k tokens per search |
+| 2026-10-03 | experiment | reranked hybrid, time words removed from the query | 0.80 | 0.70 | 0.94 | Not significant; without the reranker it hurts (0.72 → 0.71). Not adopted, experiment removed |
 
 **Findings from the baseline**
 - Lookups are easy for every mode (nDCG 0.88–0.97). Broad what's-new and problem questions are
