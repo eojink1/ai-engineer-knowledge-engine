@@ -134,32 +134,44 @@ class SearchService:
 
     def _rank_candidates(self, candidates: list[Candidate], search_mode: str) -> list[Candidate]:
         max_keyword = max((candidate.keyword_score or 0 for candidate in candidates), default=0)
-
-        def score(candidate: Candidate) -> float:
-            vector_score = candidate.vector_similarity or 0
-            keyword_score = 0
+        for candidate in candidates:
             if max_keyword > 0 and candidate.keyword_score is not None:
-                keyword_score = candidate.keyword_score / max_keyword
-            candidate.keyword_normalized = round(keyword_score, 4)
+                candidate.keyword_normalized = round(candidate.keyword_score / max_keyword, 4)
 
-            if search_mode == "vector":
-                candidate.combined_score = vector_score
-                return candidate.combined_score
-            if search_mode == "keyword":
-                candidate.combined_score = keyword_score
-                return candidate.combined_score
-            # No recency term: inside a time window every article is recent, and across all
-            # time it ranked recent off-topic posts above older answers (docs/EVALUATION.md).
-            candidate.combined_score = (0.60 * vector_score) + (0.25 * keyword_score)
-            return candidate.combined_score
+        if search_mode == "vector":
+            for candidate in candidates:
+                candidate.combined_score = candidate.vector_similarity or 0
+        elif search_mode == "keyword":
+            for candidate in candidates:
+                candidate.combined_score = candidate.keyword_normalized or 0
+        else:
+            self._reciprocal_rank_fusion(candidates)
+        return sorted(candidates, key=lambda candidate: candidate.combined_score, reverse=True)
 
-        return sorted(candidates, key=score, reverse=True)
+    def _reciprocal_rank_fusion(self, candidates: list[Candidate], k: int = 60) -> None:
+        """Score each chunk by its positions in the vector and keyword rankings: the sum of
+        weight / (k + rank) over the rankings it appears in. Ranks, unlike raw scores, are on the
+        same scale in both lists, so neither side outweighs the other by having a wider spread.
+        Vector rank counts 1.5x: it is the stronger retriever, and 1.5 scored best of 1, 1.5,
+        2 and 3 (docs/EVALUATION.md)."""
+        for candidate in candidates:
+            candidate.combined_score = 0
+        for weight, score_of in (
+            (1.5, lambda candidate: candidate.vector_similarity),
+            (1.0, lambda candidate: candidate.keyword_score),
+        ):
+            found = [candidate for candidate in candidates if score_of(candidate) is not None]
+            for rank, candidate in enumerate(sorted(found, key=score_of, reverse=True), start=1):
+                candidate.combined_score += weight / (k + rank)
 
     def _to_retrieved_chunk(self, candidate: Candidate) -> RetrievedChunk:
-        keyword_score = candidate.keyword_normalized or 0
-        display_score = candidate.vector_similarity if candidate.vector_similarity is not None else keyword_score
-        if candidate.vector_similarity is not None and candidate.keyword_score is not None:
-            display_score = candidate.combined_score
+        # The fused score is a rank-based number around 0.03, so the shown similarity (and the
+        # Ask threshold on it) stays the vector similarity when there is one.
+        display_score = (
+            candidate.vector_similarity
+            if candidate.vector_similarity is not None
+            else candidate.keyword_normalized or 0
+        )
 
         return RetrievedChunk(
             chunk_id=str(candidate.chunk.id),
@@ -172,7 +184,7 @@ class SearchService:
             chunk_index=candidate.chunk.chunk_index,
             vector_similarity=candidate.vector_similarity,
             keyword_score=candidate.keyword_score,
-            combined_score=round(candidate.combined_score, 4),
+            combined_score=round(candidate.combined_score, 6),
             published_at=candidate.document.published_at,
             tool=get_source(candidate.document.source_name).tool,
             event_types=list(candidate.document.event_types or []),

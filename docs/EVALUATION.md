@@ -52,8 +52,11 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
 | 2026-10-03 | `082d48f` | hybrid without recency (0.60 vector + 0.25 keyword), new app default | 0.62 | 0.52 | 0.89 | Recency removed from ranking |
 | 2026-10-03 | experiment | keyword only, Postgres full-text search (any word, `ts_rank_cd`) | 0.40 | | | Hybrid with it: 0.62, same as the old scorer |
 | 2026-10-03 | experiment | keyword only, BM25 (title + content) | 0.48 | | | Hybrid with it: 0.65; not adopted |
-| 2026-10-03 | (this commit) | keyword only, Postgres full-text search, title weight A, content weight D | 0.43 | 0.40 | 0.62 | Stored `search_vector` column: 9 ms per query vs ~550 ms computing vectors per query |
-| 2026-10-03 | (this commit) | hybrid with title-weighted full-text search, new app default | 0.65 | 0.54 | 0.89 | Ties vector only (0.65) |
+| 2026-10-03 | `4c5f0f7` | keyword only, Postgres full-text search, title weight A, content weight D | 0.43 | 0.40 | 0.62 | Stored `search_vector` column: 9 ms per query vs ~550 ms computing vectors per query |
+| 2026-10-03 | `4c5f0f7` | hybrid with title-weighted full-text search | 0.65 | 0.54 | 0.89 | Ties vector only (0.65) |
+| 2026-10-03 | experiment | hybrid, RRF (k=60), vector and keyword equal | 0.65 | 0.55 | 0.89 | Week 0.60 → 0.63; problem questions 0.63 → 0.60 |
+| 2026-10-03 | experiment | hybrid, RRF, vector rank weighted 2× / 3× | 0.66 / 0.66 | 0.56 / 0.55 | 0.90 / 0.90 | |
+| 2026-10-03 | (this commit) | hybrid, RRF, vector rank weighted 1.5×, new app default | 0.67 | 0.56 | 0.91 | Best of the sweep; not significant vs weighted sum or vector only |
 
 **Findings from the baseline**
 - Lookups are easy for every mode (nDCG 0.88–0.97). Broad what's-new and problem questions are
@@ -80,3 +83,12 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
   4 relevant articles without a matching title dropped out, and per question it is up 14 / down 11
   (keyword), so the gain is modest.
 - The keyword side is not the bottleneck; the weighted-sum fusion is (step 7d, RRF).
+
+**Findings from the fusion experiments (RRF)**
+- The weighted sum let the keyword side set the order: vector similarities differ by ~0.12 across
+  a question's 30 candidates, normalized keyword scores by ~0.43, so 0.25 × keyword moved ranks
+  more than 0.60 × vector. RRF uses ranks, which are on the same scale.
+- Equal-weight RRF only ties (0.65): on problem questions, where keyword search is weak, chunks
+  found by both lists push out good vector-only results. Weighting vector rank 1.5× recovers them.
+- Every fusion scores 0.65–0.67, none significantly apart: how the lists are merged barely
+  matters. The limit is what the lists hold and the ~4.2 distinct articles in the top 6.

@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
@@ -42,6 +43,24 @@ def test_retrieval_skips_title_only_chunks_when_document_has_substantive_candida
 
     assert [item.document.id for item in selected] == ["a", "b"]
     assert selected[0].chunk.content.endswith("Detailed change.")
+
+
+def test_hybrid_ranks_by_reciprocal_rank_fusion() -> None:
+    service = SearchService.__new__(SearchService)
+    vector_top = candidate("vector-top")
+    vector_top.vector_similarity = 0.9
+    both = candidate("both")
+    both.vector_similarity, both.keyword_score = 0.5, 0.2
+    keyword_top = candidate("keyword-top")
+    keyword_top.keyword_score = 5.0
+
+    ranked = service._rank_candidates([vector_top, both, keyword_top], "hybrid")
+
+    # Second in both rankings (1.5/62 + 1/62) beats first in only one; the keyword score's
+    # size (5.0 vs 0.2) does not matter, only its rank.
+    assert [item.document.id for item in ranked] == ["both", "vector-top", "keyword-top"]
+    assert ranked[0].combined_score == pytest.approx(2.5 / 62)
+    assert ranked[1].combined_score == pytest.approx(1.5 / 61)
 
 
 def test_keyword_search_uses_postgres_full_text_search_with_any_word_matching() -> None:
