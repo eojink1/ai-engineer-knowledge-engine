@@ -33,10 +33,11 @@ METRICS = [f"recall@{TOP_K}", f"ndcg@{TOP_K}", "mrr"]
 # Search configurations to compare; the first one listed is the baseline.
 CONFIGS = {
     "hybrid": {"mode": "hybrid"},
-    "vector": {"mode": "vector"},
-    "keyword": {"mode": "keyword"},
+    "hybrid-no-rerank": {"mode": "hybrid", "rerank": False},
+    "vector": {"mode": "vector", "rerank": False},
+    "keyword": {"mode": "keyword", "rerank": False},
     "hybrid-no-time-words": {"mode": "hybrid", "strip_time_words": True},
-    "vector-no-time-words": {"mode": "vector", "strip_time_words": True},
+    "vector-no-time-words": {"mode": "vector", "rerank": False, "strip_time_words": True},
 }
 # The window filter already scopes the dates, so these words only add noise to the search text.
 TIME_WORDS = re.compile(
@@ -86,7 +87,7 @@ def subset(qrels_dict: dict, run_dict: dict, ids: set[str]) -> tuple[Qrels, Run]
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--golden", type=Path, default=BACKEND / "data" / "golden" / "questions_2026-10-03.yml")
-    parser.add_argument("--configs", nargs="+", choices=CONFIGS, default=["hybrid", "vector", "keyword"])
+    parser.add_argument("--configs", nargs="+", choices=CONFIGS, default=["hybrid", "hybrid-no-rerank", "vector", "keyword"])
     args = parser.parse_args()
 
     golden = yaml.safe_load(args.golden.read_text())
@@ -100,7 +101,7 @@ def main() -> None:
     with SessionLocal() as db:
         for mode in args.configs:
             config = CONFIGS[mode]
-            service = SearchService(db)
+            service = SearchService(db, rerank=config.get("rerank", True))
             returned[mode] = {q["id"]: search_articles(service, q, config, as_of) for q in questions}
             # ranx ranks by score; give each article a score that keeps its search order.
             runs[mode] = {

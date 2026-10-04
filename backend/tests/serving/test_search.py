@@ -63,6 +63,26 @@ def test_hybrid_ranks_by_reciprocal_rank_fusion() -> None:
     assert ranked[1].combined_score == pytest.approx(1.5 / 61)
 
 
+def test_rerank_orders_by_grade_and_keeps_fused_order_for_ties(monkeypatch) -> None:
+    service = SearchService.__new__(SearchService)
+    pool = [candidate(name, content=name) for name in ["a", "b", "c", "d"]]
+    monkeypatch.setattr("app.serving.search.grade_results", lambda query, results: [1, 3, 1, 2])
+
+    assert [item.document.id for item in service._reranked("q", pool)] == ["b", "d", "a", "c"]
+
+
+def test_rerank_failure_keeps_fused_order(monkeypatch) -> None:
+    service = SearchService.__new__(SearchService)
+    pool = [candidate(name, content=name) for name in ["a", "b"]]
+
+    def fail(query, results):
+        raise TimeoutError("model timed out")
+
+    monkeypatch.setattr("app.serving.search.grade_results", fail)
+
+    assert service._reranked("q", pool) == pool
+
+
 def test_keyword_search_uses_postgres_full_text_search_with_any_word_matching() -> None:
     db = MagicMock()
     db.execute.return_value.all.return_value = []

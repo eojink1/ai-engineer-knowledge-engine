@@ -57,7 +57,9 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
 | 2026-10-03 | experiment | hybrid, RRF (k=60), vector and keyword equal | 0.65 | 0.55 | 0.89 | Week 0.60 → 0.63; problem questions 0.63 → 0.60 |
 | 2026-10-03 | experiment | hybrid, RRF, vector rank weighted 2× / 3× | 0.66 / 0.66 | 0.56 / 0.55 | 0.90 / 0.90 | |
 | 2026-10-03 | `c249d84` | hybrid, RRF, vector rank weighted 1.5× | 0.67 | 0.56 | 0.91 | Best of the sweep; not significant vs weighted sum or vector only |
-| 2026-10-03 | (this commit) | hybrid, 1 chunk per article (was 2), new app default | 0.72 | 0.64 | 0.91 | Better than 2 per article, p < 0.001 (16 questions up, 0 down); vector 0.69, keyword 0.49 |
+| 2026-10-03 | `4c982ea` | hybrid, 1 chunk per article (was 2) | 0.72 | 0.64 | 0.91 | Better than 2 per article, p < 0.001 (16 questions up, 0 down); vector 0.69, keyword 0.49 |
+| 2026-10-03 | experiment | hybrid + LLM reranker, prompt caps roundups at grade 1 | 0.77 | 0.69 | 0.91 | Demoted a relevant roundup (q12) yet promoted one elsewhere (q23) |
+| 2026-10-03 | (this commit) | hybrid + LLM reranker (gpt-4.1-mini grades the top 30 articles 0–3), new app default | 0.78 | 0.69 | 0.93 | Better than without, p < 0.05; 2 runs: 0.780, 0.777. ~1.7 s and ~5.3k tokens per search |
 
 **Findings from the baseline**
 - Lookups are easy for every mode (nDCG 0.88–0.97). Broad what's-new and problem questions are
@@ -100,3 +102,14 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
 - With article slots no longer wasted, hybrid pulls ahead of vector only (0.72 vs 0.69), most on
   problem (0.71 vs 0.63) and all-time questions (0.79 vs 0.73).
 - Not measured: the answer model now sees one chunk per article instead of up to two.
+
+**Findings from the reranker**
+- 75% of relevant articles are already in the ~19-article candidate pool but only 54% reach the top
+  6; the reranker reorders that pool, it cannot find new articles.
+- It fixes topic-match-without-intent cases (q06 business use of agents 0.26 → 0.43, q33 agents
+  verifying their work 0.25 → 0.42). It barely reduces roundup posts (in the top 6 for 13 → 10
+  questions); a prompt rule against roundups hurt where the roundup was relevant.
+- Some questions drop (q12, q23, q05, q08): coarse 0–3 grades leave many ties, and an off-topic
+  post sometimes gets promoted.
+- Caveat: the golden set was judged by an LLM (Claude) and the reranker is an LLM (gpt-4.1-mini);
+  a shared view of relevance may inflate the gain.

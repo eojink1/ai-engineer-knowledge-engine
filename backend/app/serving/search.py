@@ -1,3 +1,4 @@
+import logging
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -9,6 +10,8 @@ from sqlalchemy.orm import Session
 from app.db.models import Chunk, Document
 from app.schemas.search import RetrievedChunk, RetrievalMetrics, SearchRequest, SearchResponse
 from app.core.embedding import EmbeddingService
+from app.core.structured_logging import get_logger, log_event
+from app.serving.rerank import grade_results
 from app.serving.visibility import visible_article_clause
 from app.sources import (
     get_source,
@@ -16,6 +19,10 @@ from app.sources import (
 )
 
 ENGLISH = literal_column("'english'")
+# Articles the reranker grades; ~19 distinct articles reach the candidate pool on average.
+RERANK_POOL = 30
+
+logger = get_logger("search")
 
 
 @dataclass
@@ -29,9 +36,11 @@ class Candidate:
 
 
 class SearchService:
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, rerank: bool = True) -> None:
         self.db = db
         self.embedding_service = EmbeddingService()
+        # The evaluation turns it off to measure the retrievers alone.
+        self.rerank = rerank
 
     def search(self, request: SearchRequest) -> SearchResponse:
         started = time.perf_counter()
@@ -46,7 +55,13 @@ class SearchService:
         retrieval_ms = self._elapsed_ms(retrieval_started)
 
         ranked_candidates = self._rank_candidates(candidates, request.search_mode)
-        selected_candidates = self._best_chunk_per_article(ranked_candidates, request.top_k)
+        rerank_started = time.perf_counter()
+        if self.rerank:
+            pool = self._best_chunk_per_article(ranked_candidates, RERANK_POOL)
+            selected_candidates = self._reranked(request.query, pool)[: request.top_k]
+        else:
+            selected_candidates = self._best_chunk_per_article(ranked_candidates, request.top_k)
+        rerank_ms = self._elapsed_ms(rerank_started)
         results = [
             self._to_retrieved_chunk(candidate)
             for candidate in selected_candidates
@@ -58,6 +73,7 @@ class SearchService:
             metrics=RetrievalMetrics(
                 embedding_ms=embedding_ms,
                 retrieval_ms=retrieval_ms,
+                rerank_ms=rerank_ms,
                 total_ms=self._elapsed_ms(started),
             ),
         )
@@ -163,6 +179,21 @@ class SearchService:
             found = [candidate for candidate in candidates if score_of(candidate) is not None]
             for rank, candidate in enumerate(sorted(found, key=score_of, reverse=True), start=1):
                 candidate.combined_score += weight / (k + rank)
+
+    def _reranked(self, query: str, pool: list[Candidate]) -> list[Candidate]:
+        """The pool sorted by the model's grade, fused rank breaking ties. If the model call
+        fails, the fused order stands: a slower, worse answer beats no answer."""
+        if len(pool) < 2:
+            return pool
+        try:
+            grades = grade_results(
+                query, [(candidate.document.title or "", candidate.chunk.content) for candidate in pool]
+            )
+        except Exception as error:
+            log_event(logger, "rerank_failed", level=logging.WARNING, error=str(error))
+            return pool
+        order = sorted(range(len(pool)), key=lambda index: -grades[index])
+        return [pool[index] for index in order]
 
     def _to_retrieved_chunk(self, candidate: Candidate) -> RetrievedChunk:
         # The fused score is a rank-based number around 0.03, so the shown similarity (and the

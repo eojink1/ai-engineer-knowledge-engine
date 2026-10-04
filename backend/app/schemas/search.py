@@ -74,6 +74,7 @@ class RetrievedChunk(BaseModel):
 class RetrievalMetrics(BaseModel):
     embedding_ms: int = 0
     retrieval_ms: int = 0
+    rerank_ms: int = 0
     total_ms: int = 0
 
 
