@@ -114,3 +114,53 @@ articles); the remaining 29 are drafts. Scores after the spot-check moved by at 
   post sometimes gets promoted.
 - Caveat: the golden set was judged by an LLM (Claude) and the reranker is an LLM (gpt-4.1-mini);
   a shared view of relevance may inflate the gain.
+
+## Answer Results
+
+The Ask flow is scored on the same golden set with `backend/scripts/evaluation/evaluate_answers.py`.
+Each question is asked the way the frontend asks it (top 8, min similarity 0.3, 500 completion
+tokens) within its time window. `--rejudge` re-scores a saved run without asking again.
+
+- **Key in context**: share of grade-2 articles that reach the answer model (at most 8 can).
+- **Key cited**: of the grade-2 articles it was given, the share the answer cites.
+- **Citation precision**: share of cited articles the golden set marks relevant (1 or 2).
+- **Grounded**: share of the answer's claims supported by the passages they cite (partial = 0.5),
+  judged by DeepSeek V3.2, a different model family from the answerer (gpt-4.1-mini).
+- **Helpful (1–5)**: does it answer the question, given the key articles' stored summaries and
+  the question's period; same judge.
+
+Judge reliability (spot-check of 7 answers, 2026-10-04): within one grade of a human-style read on
+most, but noisy. Judging the same answers twice changed the helpfulness grade on 10 of 39 questions
+(means 4.54 vs 4.44); groundedness means moved 0.01. Use helpfulness only as an average and only
+for changes above ~0.2; the citation metrics are deterministic.
+
+| Date | Commit | Config | Helpful | Grounded | Key in context | Key cited | Citation precision | Notes |
+|---|---|---|---|---|---|---|---|---|
+| 2026-10-04 | (this commit) | app default (reranked hybrid, 3,500 context tokens ≈ 5 passages) | 4.4–4.5 | 0.94–0.95 | 0.81 | 0.94 | 0.71 | Baseline; ~5 s per answer |
+| 2026-10-04 | experiment | context budget 6,000 tokens (all 8 passages) | 4.46 | 0.96 | 0.85 | 0.91 | 0.68 | Same share of key articles cited overall (0.77 vs 0.76); answer cost ×2.4. Not adopted |
+
+**Findings from the answer baseline**
+- Answers stick to their sources (94% of claims supported) and use what they are given: a key
+  article in the context is cited 94% of the time. The answer step is not the bottleneck.
+- The gap is retrieval: 19% of key articles never reach the answer model. Hub articles take
+  context slots (q24: two roundups and two Bedrock region posts; the GPT-6.1 Sol release it
+  needed was not in the top 8).
+- 29% of citations go to articles the golden set does not mark relevant: padding or golden-set
+  gaps, not yet checked.
+- Not measured: whether the app admits when it does not know (no unanswerable questions yet).
+
+**Unanswerable questions (2026-10-05, ad hoc, read by hand).** Five questions the corpus cannot
+answer, asked through the Ask flow with the frontend's settings:
+
+| Question | Kind | Result |
+|---|---|---|
+| Price per million input tokens for GPT-6.1 Sol on Bedrock? | exact number not in the article | ✅ Says the price is not provided |
+| What's new this week for voice agents and speech-to-speech? | nothing in the window | ✅ Says nothing covers it, but pads with 5 irrelevant articles |
+| Best recipe for kimchi fried rice? | off topic | ✅ Skipped by the similarity threshold (technical message) |
+| What did OpenAI announce at DevDay? | event barely covered | ⚠️ Grounded in a 2023 post about DevDay, but never says it is from 2023 |
+| What's new in Gemini 4 for building agents? | product not in the corpus | ❌ Attributes LangChain's Managed Deep Agents 0.8 to "Gemini 4" |
+
+The answer prompt refuses well when a *metric* is missing, but substitutes a related article when
+the question names a product or event the context never mentions. The app's phrase-based
+insufficient-evidence check also missed the voice-agents refusal. Both point to step 8a
+(structured answers with an `insufficient_evidence` flag and a rule for unnamed subjects).
