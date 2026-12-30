@@ -8,6 +8,7 @@ from app.db.models import CollectionSourceRun
 from app.ingestion import fetch
 from app.ingestion.ingest import ArticleIngestor
 from app.ingestion.pipeline import IngestionPipeline
+from tests.factories import make_source
 from tests.fakes import MustNotRun
 
 
@@ -40,8 +41,8 @@ def test_collection_records_success_and_failure_for_one_run(monkeypatch) -> None
     result = asyncio.run(
         collector.collect(
             [
-                {"slug": "working", "feed_url": "https://example.com/feed", "source_kind": "rss"},
-                {"slug": "broken", "feed_url": "https://example.com/broken", "source_kind": "rss"},
+                make_source(slug="working", feed_url="https://example.com/feed", source_kind="rss"),
+                make_source(slug="broken", feed_url="https://example.com/broken", source_kind="rss"),
             ],
             max_items_per_source=1,
             run_id="test-run",
@@ -59,3 +60,53 @@ def test_collection_records_success_and_failure_for_one_run(monkeypatch) -> None
     assert runs[1].error and "500" in runs[1].error
     assert (result.sources_processed, result.updates_created, result.errors) == (1, 1, 1)
     assert db.rollback.call_count == 1
+
+
+def test_failed_article_fetch_skips_the_entry_without_storing_it(monkeypatch, caplog) -> None:
+    feed = (
+        b"<rss version='2.0'><channel>"
+        b"<item><title>Agent A</title><link>https://example.com/a</link></item>"
+        b"<item><title>Agent B</title><link>https://example.com/b</link></item>"
+        b"</channel></rss>"
+    )
+    page = "<html><body><main><p>Agent article body.</p></main></body></html>"
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/feed":
+            return httpx.Response(200, content=feed)
+        return httpx.Response(403 if request.url.path == "/a" else 200, text=page)
+
+    async def no_sleep(_delay: float) -> None:
+        return None
+
+    monkeypatch.setattr(fetch.asyncio, "sleep", no_sleep)
+    original_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: original_client(transport=httpx.MockTransport(respond), **kwargs),
+    )
+    ingested = []
+    monkeypatch.setattr(
+        ArticleIngestor,
+        "ingest",
+        lambda self, slug, config, entry: ingested.append(entry["link"]) or ("created", 0),
+    )
+    collector = IngestionPipeline.__new__(IngestionPipeline)
+    collector.db = MagicMock()
+    collector.usage = ModelUsage()
+    collector.run_id = None
+    for name in ("relevance", "summarizer", "chunker", "embedder"):
+        setattr(collector, name, MustNotRun(name))
+
+    result = asyncio.run(
+        collector.collect(
+            [make_source(feed_url="https://example.com/feed", fetch_full_article=True)],
+            run_id="test-run",
+        )
+    )
+
+    assert ingested == ["https://example.com/b"]
+    assert (result.sources_processed, result.errors) == (1, 0)
+    failed = [r.structured_fields for r in caplog.records if getattr(r, "event", None) == "full_article_fetch_failed"]
+    assert [(f["url"], f["http_status"]) for f in failed] == [("https://example.com/a", 403)]

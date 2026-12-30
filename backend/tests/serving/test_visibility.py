@@ -15,10 +15,9 @@ def sql(statement) -> str:
     )
 
 
-def test_default_shows_only_published_core_articles_from_enabled_sources() -> None:
+def test_default_shows_only_core_articles_from_enabled_sources() -> None:
     text = sql(visible_article_clause())
 
-    assert "documents.ingestion_status = 'published'" in text
     assert "documents.relevance_tier IN ('core')" in text
     assert all(f"'{slug}'" in text for slug in configured_active_source_slugs())
 
@@ -30,10 +29,9 @@ def test_including_contextual_adds_that_tier_and_never_excluded() -> None:
     assert "excluded" not in text
 
 
-def test_quarantined_and_unclassified_articles_never_match() -> None:
+def test_unclassified_articles_never_match() -> None:
     text = sql(visible_article_clause(include_contextual=True))
 
-    assert "quarantined" not in text  # only 'published' is accepted
     assert "IS NULL" not in text and "NULL" not in text  # a missing tier never matches IN (...)
 
 

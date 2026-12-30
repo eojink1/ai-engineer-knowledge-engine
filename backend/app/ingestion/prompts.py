@@ -1,6 +1,8 @@
-from app.domain import EVENT_TYPES, PRIMARY_TOPICS
-"""Prompt text and structured-output schemas for article summaries and taxonomy."""
+"""Prompt text and the structured-output model for article summaries and taxonomy."""
 
+from pydantic import BaseModel
+
+from app.domain import EventType, PrimaryTopic
 
 
 CATEGORY_DESCRIPTIONS = {
@@ -59,38 +61,17 @@ TAXONOMY_BOUNDARY_EXAMPLES = (
     "agentic-generative-ai and event release-update."
 )
 
-ARTICLE_SUMMARY_RESPONSE_FORMAT = {
-    "type": "json_schema",
-    "json_schema": {
-        "name": "article_summary",
-        "strict": True,
-        "schema": {
-            "type": "object",
-            "properties": {
-                "display_headline": {"type": "string"},
-                "summary": {"type": "string"},
-                "why_it_matters": {"type": "string"},
-                "key_points": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                },
-                "main_theme": {"type": "string"},
-                "primary_topic": {"type": "string", "enum": list(PRIMARY_TOPICS)},
-                "event_type": {"type": "string", "enum": list(EVENT_TYPES)},
-            },
-            "required": [
-                "display_headline",
-                "summary",
-                "why_it_matters",
-                "key_points",
-                "main_theme",
-                "primary_topic",
-                "event_type",
-            ],
-            "additionalProperties": False,
-        },
-    },
-}
+class SummaryOutput(BaseModel):
+    """The model's reply for one feed card. Field order is the order the model writes them:
+    main_theme comes before the labels so the theme is decided first."""
+
+    display_headline: str
+    summary: str
+    why_it_matters: str
+    key_points: list[str]
+    main_theme: str
+    primary_topic: PrimaryTopic
+    event_type: EventType
 
 
 def summary_system_prompt() -> str:
@@ -114,8 +95,7 @@ def summary_system_prompt() -> str:
         "unclear, use: \"The source does not provide enough detail to assess broader impact.\" "
         "Return 2-4 short, distinct key_points supported by the source; do not pad the list "
         "with inferred benefits. Select exactly one broad primary_topic for the article's "
-        "central subject, not every technology it mentions. The configured defaults are weak "
-        "fallbacks only; classify from the article whenever it contains enough evidence. "
+        "central subject, not every technology it mentions. "
         f"{CATEGORY_SELECTION_GUIDANCE} "
         "Before selecting a category, write main_theme as one short sentence describing "
         "what the article primarily teaches, investigates, measures, announces, or warns about. "

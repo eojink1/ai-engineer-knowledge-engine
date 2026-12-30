@@ -21,7 +21,7 @@ def test_model_metadata_matches_baseline_tables_and_indexes() -> None:
         "chunks_document_id_idx",
         "chunks_content_hash_idx",
         "chunks_embedding_hnsw_idx",
-        "chunks_content_fts_idx",
+        "chunks_search_vector_idx",
         "collection_source_runs_source_finished_idx",
     }
 
@@ -37,19 +37,17 @@ def test_document_model_stores_every_article_field_as_a_typed_column() -> None:
     assert set(columns.keys()) == {
         "id", "source_name", "title", "url", "raw_text", "content_hash",
         "fetched_at", "published_at",
-        "ingestion_status", "extraction_status",
+        "extraction_status",
         "relevance_tier", "relevance_reason", "relevance_policy_version",
         "primary_topic", "event_types",
         "display_headline", "summary", "why_it_matters", "key_points", "summary_generated_by",
     }
-    assert columns.ingestion_status.nullable is False
     assert columns.extraction_status.nullable is False
     assert columns.event_types.nullable is False
     assert columns.key_points.nullable is False
     assert columns.relevance_tier.nullable is True
     assert columns.primary_topic.nullable is True
     assert check_constraints == {
-        "ck_documents_ingestion_status",
         "ck_documents_extraction_status",
         "ck_documents_relevance_tier",
         "ck_documents_primary_topic",

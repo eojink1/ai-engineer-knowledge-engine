@@ -113,7 +113,6 @@ function App() {
     try {
       setAnswer(await getBrief({
           question,
-          collection: "updates",
           source_names: source === "all" ? null : [source],
           categories: category === "all" ? null : [category],
           include_contextual: includeContextual,
@@ -122,7 +121,6 @@ function App() {
           top_k: 8,
           min_similarity: 0.3,
           search_mode: "hybrid",
-          retrieval_strategy: "standard",
           max_completion_tokens: 500,
         }));
       setAnswerView("answer");

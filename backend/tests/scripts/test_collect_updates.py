@@ -6,6 +6,7 @@ import pytest
 
 from app.ingestion.pipeline import CollectionResult
 from scripts import collect_updates
+from tests.factories import make_source
 
 
 def events(output: str) -> list[dict]:
@@ -25,7 +26,7 @@ def install_runner_fakes(monkeypatch, result: CollectionResult) -> None:
             return result
 
     monkeypatch.setattr(collect_updates, "collector_run_lock", acquired_lock)
-    monkeypatch.setattr(collect_updates, "load_sources", lambda _slugs: [{"slug": "source"}])
+    monkeypatch.setattr(collect_updates, "load_sources", lambda _slugs: [make_source(slug="source")])
     monkeypatch.setattr(collect_updates, "SessionLocal", lambda: nullcontext(object()))
     monkeypatch.setattr(collect_updates, "IngestionPipeline", FakeCollector)
 
@@ -50,7 +51,7 @@ def test_partial_collection_is_reported_without_failing_process(monkeypatch, cap
         CollectionResult(
             sources_processed=1,
             updates_created=2,
-            updates_quarantined=4,
+            updates_skipped=4,
             chunks_written=3,
             errors=1,
         ),
@@ -65,7 +66,7 @@ def test_partial_collection_is_reported_without_failing_process(monkeypatch, cap
 
     assert completed["status"] == "partial_success"
     assert completed["updates_created"] == 2
-    assert completed["updates_quarantined"] == 4
+    assert completed["updates_skipped"] == 4
     assert completed["chunks_written"] == 3
 
 

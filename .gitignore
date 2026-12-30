@@ -28,3 +28,13 @@ override.tf.json
 
 # Local evaluation outputs; keep on disk, never commit.
 backend/data/eval/
+
+# Corpus snapshot dumps are large; their manifests (.json) are committed.
+backend/data/snapshots/*.dump
+
+# Local-only evaluation tooling: review pages and report rendering. The golden set,
+# the snapshot manifest, the scoring scripts, and docs/EVALUATION.md are committed.
+backend/scripts/reviews/
+backend/scripts/evaluation/build_golden_review_page.py
+backend/scripts/evaluation/golden_review_page.html
+backend/scripts/evaluation/retrieval_report.html

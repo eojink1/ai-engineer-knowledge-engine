@@ -5,6 +5,8 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
+from app.sources import SourceConfig
+
 DEFAULT_FETCHED_AT = datetime(2026, 7, 22, 12, 0, 0)
 
 
@@ -26,7 +28,6 @@ def make_article(**overrides) -> SimpleNamespace:
         "content_hash": hashlib.sha256(raw_text.encode("utf-8")).hexdigest(),
         "fetched_at": fetched_at,
         "published_at": fetched_at - timedelta(days=1),
-        "ingestion_status": "published",
         "extraction_status": "full_article",
         "relevance_tier": "core",
         "relevance_reason": None,
@@ -51,4 +52,18 @@ def make_chunk(content: str, index: int = 0) -> SimpleNamespace:
         embedding=[0.1, 0.2],
         token_count=max(1, len(content.split())),
         content_hash=hashlib.sha256(content.encode("utf-8")).hexdigest(),
+    )
+
+
+def make_source(**overrides) -> SourceConfig:
+    """A minimal valid RSS source; override any option."""
+    return SourceConfig(
+        **{
+            "slug": "example-source",
+            "organization": "Example",
+            "tool": "Example Tool",
+            "feed_url": "https://example.com/feed",
+            "source_kind": "rss",
+            **overrides,
+        }
     )

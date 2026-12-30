@@ -1,0 +1,1311 @@
+snapshot: corpus_2026-10-03
+corpus_hash: 3822c7c606e659d497edcf653c001f7768e905f4cc9f7129244b3d9c2996cfe8
+as_of: '2026-10-03T00:00:00Z'
+windows:
+  week: published in the 7 days before as_of
+  month: published in the 30 days before as_of
+  all: no date filter
+judging:
+  grades:
+    '2': important news or a direct answer for this question
+    '1': related, partly answers it
+  week_and_month: every visible article in the window was judged (exhaustive)
+  all: top 12 from Postgres full-text search + top 12 from vector search, plus corpus knowledge; judged by Claude,
+    to be verified by a human
+  distractors: similar articles that do not answer the question; for error analysis, not scoring
+  scope: visible articles only (core + contextual)
+  review: '5 lowest-scoring questions reviewed by a human (no judgment changes); 5 random questions re-checked by
+    Claude (q25 gained 2 partly-relevant articles). Other questions: draft.'
+mix: what's-new questions on a topic within a window, problem-driven questions over all time, and a few specific
+  lookups
+questions:
+- id: q01
+  question: What's new this week for coding agents?
+  type: whats_new
+  window: week
+  relevant:
+  - document_id: 42f10936-6273-4484-a7bc-054549708d66
+    grade: 2
+    source: github-changelog
+    published: '2026-10-01'
+    title: GitHub Copilot can now interact with desktop apps with computer use
+  - document_id: 11019dae-75a6-4bca-b3be-dc8ab078c456
+    grade: 2
+    source: github-changelog
+    published: '2026-10-01'
+    title: GitHub Copilot in VS Code, September 2026 releases
+  - document_id: 3451e90d-0f38-415f-bbc4-cfba82035992
+    grade: 2
+    source: anthropic-engineering
+    published: '2026-10-02'
+    title: Best practices for Claude Code
+  - document_id: 47612bdc-61ae-4154-af00-4ba6a09e2500
+    grade: 1
+    source: github-changelog
+    published: '2026-10-02'
+    title: Selected models in GitHub Copilot deprecated
+  - document_id: 42d6d1ce-da41-4f27-8649-671664cfb8f0
+    grade: 1
+    source: letta-blog
+    published: '2026-09-28'
+    title: Dynamic workflows for stateful agents and decision models
+  status: claude_rechecked
+- id: q02
+  question: Which new models became available this week, and where can I use them?
+  type: whats_new
+  window: week
+  relevant:
+  - document_id: 58e4427b-1c7f-4a33-8e5b-834266a11bc8
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: Bring near-Astra intelligence to everyday work with GPT-6.1 Sol on Amazon Bedrock
+  - document_id: a0d87eed-db3a-46dc-b459-e41219fe1020
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Amazon Bedrock expands Claude model availability to in-country inferencing in India
+  - document_id: 5f4caf22-ee7d-4ba0-a785-1f9bdbdd218c
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Introducing Anthropic models on Amazon Bedrock for in-region inference in Seoul and Singapore
+  - document_id: 47612bdc-61ae-4154-af00-4ba6a09e2500
+    grade: 1
+    source: github-changelog
+    published: '2026-10-02'
+    title: Selected models in GitHub Copilot deprecated
+  status: claude_rechecked
+- id: q03
+  question: Anything new this week for keeping data inside a specific country or region when using Claude?
+  type: whats_new
+  window: week
+  relevant:
+  - document_id: a0d87eed-db3a-46dc-b459-e41219fe1020
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Amazon Bedrock expands Claude model availability to in-country inferencing in India
+  - document_id: 5f4caf22-ee7d-4ba0-a785-1f9bdbdd218c
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Introducing Anthropic models on Amazon Bedrock for in-region inference in Seoul and Singapore
+  - document_id: a7659d06-b20b-409e-8d2d-d6593e53c3f8
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Implementing Multi-Environment Access for Claude Platform on AWS
+  status: draft
+- id: q04
+  question: Any new patterns this week for agents that react to events or wait for human approval?
+  type: whats_new
+  window: week
+  relevant:
+  - document_id: 3a20a524-bd30-4420-a3f8-030672dc371e
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: 'Building ambient agents with Amazon Bedrock AgentCore: From event-driven signals to human-in-the-loop
+      workflows'
+  status: draft
+- id: q05
+  question: What's new this week in retrieval and search for AI applications?
+  type: whats_new
+  window: week
+  relevant:
+  - document_id: 553d8fb3-e95e-4fd0-a1ad-199cf3c78a98
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Query claims in natural language with Amazon Bedrock Knowledge Bases
+  - document_id: d3162af3-c95a-45bc-ab2e-57218a811f70
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: How Condé Nast built multimodal video discovery with Amazon Bedrock
+  - document_id: 5b917a4e-faa9-493f-8a3d-dedc1ec6d4a8
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-02'
+    title: Fine-tune a search agent with multi-turn RL on Amazon SageMaker AI
+  - document_id: 6a61c2a3-f8bb-4435-8729-4981633fb889
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-02'
+    title: Add secure Web Search to Claude Desktop with Amazon Bedrock AgentCore
+  - document_id: 5c1497fb-eb40-4bf3-8e5b-bf85d4e9f30c
+    grade: 1
+    source: microsoft-foundry
+    published: '2026-09-29'
+    title: Why content extraction still matters in the GenAI era
+  - document_id: 2ada3d46-7c8b-4b7f-83dd-9459258c45a7
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-02'
+    title: Sweep thousands of leases for compliance using Amazon Quick and the Adjudicated Query pattern
+  - document_id: 94677bde-f551-402d-96eb-754df0638d9f
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Build agent memory with NVIDIA NeMo Agent Toolkit and Amazon S3 Vectors
+  status: draft
+- id: q06
+  question: How are companies using agents in real business workflows, based on this week's posts?
+  type: whats_new
+  window: week
+  relevant:
+  - document_id: ff07443b-e792-4101-9c4f-9663bc552bba
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Scaling cloud migrations with agentic AI on Amazon Bedrock AgentCore
+  - document_id: 4d61aa61-de8c-4380-be55-c1aa832ee5b0
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: Building an AI-powered contract intelligence platform with Amazon Quick and Amazon Bedrock AgentCore
+  - document_id: 2ada3d46-7c8b-4b7f-83dd-9459258c45a7
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-02'
+    title: Sweep thousands of leases for compliance using Amazon Quick and the Adjudicated Query pattern
+  - document_id: d3162af3-c95a-45bc-ab2e-57218a811f70
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: How Condé Nast built multimodal video discovery with Amazon Bedrock
+  - document_id: 50cbb495-ba90-4735-adcf-dff7c3a19290
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: How uniopen customized Amazon Nova to their retail moderation policies for production deployment
+  - document_id: 7aba5acb-dee7-4490-a806-6ed7b1f9b6da
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Uplifting conversion across the acquisition funnel with personalization using contextual bandits on AWS
+  - document_id: 7376b6e6-e170-459a-8e24-7109042b4673
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Build a multi-agent music production pipeline on Amazon Bedrock AgentCore Runtime Instances
+  - document_id: b37ed6f2-0b07-499e-84a7-0e5fd7cb6591
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Serve live, governed data in AI-built apps with Amazon Quick
+  - document_id: 553d8fb3-e95e-4fd0-a1ad-199cf3c78a98
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Query claims in natural language with Amazon Bedrock Knowledge Bases
+  status: draft
+- id: q07
+  question: Any new guidance this week on prompting or working effectively with AI tools?
+  type: whats_new
+  window: week
+  relevant:
+  - document_id: 3451e90d-0f38-415f-bbc4-cfba82035992
+    grade: 2
+    source: anthropic-engineering
+    published: '2026-10-02'
+    title: Best practices for Claude Code
+  - document_id: 47c25f29-15b0-4daa-a7ad-61195fbf7884
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: Prompt engineering fundamentals for Amazon Quick
+  - document_id: 7aa61b24-ace8-49e4-9b6a-77f01c53bad1
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: 'Prompt engineering by Quick component: Patterns and pitfalls'
+  status: draft
+- id: q08
+  question: What's new this week for agents working with enterprise data and analytics?
+  type: whats_new
+  window: week
+  relevant:
+  - document_id: b37ed6f2-0b07-499e-84a7-0e5fd7cb6591
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Serve live, governed data in AI-built apps with Amazon Quick
+  - document_id: 2ada3d46-7c8b-4b7f-83dd-9459258c45a7
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-02'
+    title: Sweep thousands of leases for compliance using Amazon Quick and the Adjudicated Query pattern
+  - document_id: 4d61aa61-de8c-4380-be55-c1aa832ee5b0
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: Building an AI-powered contract intelligence platform with Amazon Quick and Amazon Bedrock AgentCore
+  - document_id: 47c25f29-15b0-4daa-a7ad-61195fbf7884
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: Prompt engineering fundamentals for Amazon Quick
+  - document_id: 7aa61b24-ace8-49e4-9b6a-77f01c53bad1
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: 'Prompt engineering by Quick component: Patterns and pitfalls'
+  - document_id: 553d8fb3-e95e-4fd0-a1ad-199cf3c78a98
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Query claims in natural language with Amazon Bedrock Knowledge Bases
+  status: draft
+- id: q09
+  question: Are there cheaper alternatives to using an LLM as a judge or decision-maker in agents?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 8f8fe93a-c434-4e3e-967c-a32074920ce3
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-20'
+    title: Can Jev Be a Better Agent Evaluator?
+  - document_id: 28eb93a7-2bbf-45e7-a78e-5d186d54bca2
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-21'
+    title: Jev is now available in LangSmith Evals
+  - document_id: d495bbc0-752e-47e2-b4aa-6560a37603de
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-18'
+    title: What Is Jev? A Guide to TypeSafe AI’s System One Model
+  - document_id: 2080938f-b388-40b8-b470-03ccb9079419
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-25'
+    title: Building Production Agents with Jev and LangGraph
+  - document_id: 42d6d1ce-da41-4f27-8649-671664cfb8f0
+    grade: 2
+    source: letta-blog
+    published: '2026-09-28'
+    title: Dynamic workflows for stateful agents and decision models
+  status: draft
+- id: q10
+  question: What's new this month for controlling what agents can access?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 03e05b1c-02e9-46d3-a7f9-f45420541e97
+    grade: 2
+    source: microsoft-foundry
+    published: '2026-09-24'
+    title: Control where your hosted agent connects with network egress in Foundry Agent Service
+  - document_id: 443399a3-e358-4ed5-bb5b-06ccc0ad88b5
+    grade: 2
+    source: google-developers
+    published: '2026-09-15'
+    title: Build zero-trust AI agents that judge intent, not just syntax
+  - document_id: 11f71f23-1418-49b9-b314-50e24ecc07f0
+    grade: 2
+    source: google-developers
+    published: '2026-09-04'
+    title: 'Driving Developer Excellence: Inside the Program Sprints'
+  - document_id: a9e849a1-002a-45d2-9cc7-c89671e8a48a
+    grade: 1
+    source: google-developers
+    published: '2026-09-16'
+    title: Agent Anomaly Detection, now in Private Preview on the Gemini Enterprise Agent Platform
+  - document_id: fa327278-b23e-4821-8122-fc2e4ed99a08
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-24'
+    title: Managed Deep Agents delivers a better user experience for agents in production
+  - document_id: a7659d06-b20b-409e-8d2d-d6593e53c3f8
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Implementing Multi-Environment Access for Claude Platform on AWS
+  - document_id: 6a61c2a3-f8bb-4435-8729-4981633fb889
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-02'
+    title: Add secure Web Search to Claude Desktop with Amazon Bedrock AgentCore
+  - document_id: 42f10936-6273-4484-a7bc-054549708d66
+    grade: 1
+    source: github-changelog
+    published: '2026-10-01'
+    title: GitHub Copilot can now interact with desktop apps with computer use
+  status: human_reviewed
+- id: q11
+  question: What changed with MCP this month?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 61595f0e-8bbb-47da-b535-d945f5ff2ddd
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-03'
+    title: 'MCP in LangChain: Stateless Protocol, Elicitation, and More!'
+  - document_id: 381c59b2-c42d-41f4-8535-83aece675577
+    grade: 2
+    source: google-developers
+    published: '2026-09-24'
+    title: Turn your REST APIs into MCP tools with Google Cloud API Gateway
+  - document_id: 6a61c2a3-f8bb-4435-8729-4981633fb889
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-02'
+    title: Add secure Web Search to Claude Desktop with Amazon Bedrock AgentCore
+  status: claude_rechecked
+- id: q12
+  question: What new tools came out this month for evaluating or testing agents?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 1822a8c3-fce2-46b2-8ed4-6ab4d2c2a4c4
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-24'
+    title: 'New in LangSmith Engine: red teaming and automated testing'
+  - document_id: 28eb93a7-2bbf-45e7-a78e-5d186d54bca2
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-21'
+    title: Jev is now available in LangSmith Evals
+  - document_id: c68f1d42-e763-4413-b0a0-9244b6309f1a
+    grade: 2
+    source: google-developers
+    published: '2026-09-09'
+    title: 'The Anatomy of Harness Engineering: How to Evaluate, Iterate, and Guard AI Coding Agents'
+  - document_id: feb89f63-9ae5-4d9d-abf6-2905f8e65c24
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-25'
+    title: 'New in LangSmith: Engine v2, Managed Deep Agents, Fine-Tuning, and more'
+  - document_id: 8f8fe93a-c434-4e3e-967c-a32074920ce3
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-20'
+    title: Can Jev Be a Better Agent Evaluator?
+  - document_id: 682da0ee-cd98-4929-a1a9-04cf178ce94c
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-24'
+    title: 'Trajectories now in LangSmith: A readable view of every agent session'
+  - document_id: 955a1cfc-6f6d-4b5f-9a8d-2f3b33f087eb
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-22'
+    title: 'The Reliability Layer for Healthcare AI: Common LangSmith Use Cases'
+  status: draft
+- id: q13
+  question: What are platforms shipping this month for running agents in production?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: fa327278-b23e-4821-8122-fc2e4ed99a08
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-24'
+    title: Managed Deep Agents delivers a better user experience for agents in production
+  - document_id: 6f321ae6-e2ec-41d8-aee1-5e250c365a55
+    grade: 2
+    source: microsoft-foundry
+    published: '2026-09-24'
+    title: 'From Chatbots to Automated Agents: Routines in Microsoft Foundry Are Now Generally Available'
+  - document_id: feb89f63-9ae5-4d9d-abf6-2905f8e65c24
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-25'
+    title: 'New in LangSmith: Engine v2, Managed Deep Agents, Fine-Tuning, and more'
+  - document_id: 7376b6e6-e170-459a-8e24-7109042b4673
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Build a multi-agent music production pipeline on Amazon Bedrock AgentCore Runtime Instances
+  - document_id: e3c0787b-bcaa-4ac4-a383-1736946bb497
+    grade: 2
+    source: microsoft-foundry
+    published: '2026-09-09'
+    title: 'What’s new in Microsoft Foundry: July and August 2026'
+  - document_id: 3a20a524-bd30-4420-a3f8-030672dc371e
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: 'Building ambient agents with Amazon Bedrock AgentCore: From event-driven signals to human-in-the-loop
+      workflows'
+  - document_id: 4d65b93e-12d5-498e-870e-393531fd8d8c
+    grade: 1
+    source: google-developers
+    published: '2026-09-09'
+    title: 'Announcing ADK for Kotlin 1.0: Building Production-Ready AI Agents in Kotlin, Android, and Beyond'
+  - document_id: 0467b8ce-73d9-4f86-9f4f-1ed5c6e5aabb
+    grade: 1
+    source: microsoft-foundry
+    published: '2026-09-15'
+    title: 'Introducing Foundry Dev Pack: One Command to Start Building'
+  status: draft
+- id: q14
+  question: Anything new on agent memory this month?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 94677bde-f551-402d-96eb-754df0638d9f
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Build agent memory with NVIDIA NeMo Agent Toolkit and Amazon S3 Vectors
+  - document_id: 42d6d1ce-da41-4f27-8649-671664cfb8f0
+    grade: 1
+    source: letta-blog
+    published: '2026-09-28'
+    title: Dynamic workflows for stateful agents and decision models
+  - document_id: fa327278-b23e-4821-8122-fc2e4ed99a08
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-24'
+    title: Managed Deep Agents delivers a better user experience for agents in production
+  status: draft
+- id: q15
+  question: How are healthcare and life sciences teams using agents, based on this month's posts?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: ed5569cf-5fcc-4ae0-a197-d29b9ca46565
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-17'
+    title: 'Building an Agent Harness for Life Sciences: Introducing Deep Life Sci'
+  - document_id: a5fd87a9-e347-4ee4-bf54-445cd10176be
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-17'
+    title: How Included Health Built Federated Healthcare Agents with LangGraph and Deep Agents
+  - document_id: 2fa4f4b4-cdfd-45d1-a128-65591ac7e840
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-14'
+    title: 'Scaling Agents in Healthcare & Life Sciences: Lessons from Madrigal Pharmaceuticals, Abridge, and Vizient'
+  - document_id: 955a1cfc-6f6d-4b5f-9a8d-2f3b33f087eb
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-22'
+    title: 'The Reliability Layer for Healthcare AI: Common LangSmith Use Cases'
+  status: draft
+- id: q16
+  question: What's new this month for fine-tuning or training models for agents?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: b7a28ad8-4634-4d8e-8735-3180771b0339
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-24'
+    title: Introducing LangSmith Fine-Tuning
+  - document_id: 5b917a4e-faa9-493f-8a3d-dedc1ec6d4a8
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-02'
+    title: Fine-tune a search agent with multi-turn RL on Amazon SageMaker AI
+  - document_id: fa1a4926-7b1f-4eb2-b062-8055f17fe706
+    grade: 2
+    source: google-developers
+    published: '2026-09-11'
+    title: Autonomous LLM post-training with Tunix on TPUs
+  - document_id: 50cbb495-ba90-4735-adcf-dff7c3a19290
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: How uniopen customized Amazon Nova to their retail moderation policies for production deployment
+  - document_id: 5442963f-7ac0-4283-ad26-2a372a40ebcf
+    grade: 1
+    source: google-developers
+    published: '2026-09-24'
+    title: 'Reproducing Olmo 3 7B Pre-training in MaxText: case study of large scale training on TPUs'
+  status: draft
+- id: q17
+  question: What's new this month in agent frameworks and SDKs?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 4d65b93e-12d5-498e-870e-393531fd8d8c
+    grade: 2
+    source: google-developers
+    published: '2026-09-09'
+    title: 'Announcing ADK for Kotlin 1.0: Building Production-Ready AI Agents in Kotlin, Android, and Beyond'
+  - document_id: 46b27f1a-40ef-4b08-8193-08eb7e8cc81d
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-08'
+    title: Organizing Context in a Multi-Agent Harness
+  - document_id: 198336e4-dee0-490e-9371-10a717f36b58
+    grade: 2
+    source: google-developers
+    published: '2026-09-23'
+    title: Introducing Support for Local AI Models in the Antigravity SDK
+  - document_id: 61595f0e-8bbb-47da-b535-d945f5ff2ddd
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-03'
+    title: 'MCP in LangChain: Stateless Protocol, Elicitation, and More!'
+  - document_id: f5e13d78-fa3e-4363-b723-e10a7859184e
+    grade: 1
+    source: google-developers
+    published: '2026-09-17'
+    title: Why client SDK generation belongs in the open
+  - document_id: 0467b8ce-73d9-4f86-9f4f-1ed5c6e5aabb
+    grade: 1
+    source: microsoft-foundry
+    published: '2026-09-15'
+    title: 'Introducing Foundry Dev Pack: One Command to Start Building'
+  - document_id: 42d6d1ce-da41-4f27-8649-671664cfb8f0
+    grade: 1
+    source: letta-blog
+    published: '2026-09-28'
+    title: Dynamic workflows for stateful agents and decision models
+  - document_id: 2080938f-b388-40b8-b470-03ccb9079419
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-25'
+    title: Building Production Agents with Jev and LangGraph
+  status: human_reviewed
+- id: q18
+  question: Can I run agents on local models? Anything new on that this month?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 198336e4-dee0-490e-9371-10a717f36b58
+    grade: 2
+    source: google-developers
+    published: '2026-09-23'
+    title: Introducing Support for Local AI Models in the Antigravity SDK
+  - document_id: e3c0787b-bcaa-4ac4-a383-1736946bb497
+    grade: 1
+    source: microsoft-foundry
+    published: '2026-09-09'
+    title: 'What’s new in Microsoft Foundry: July and August 2026'
+  status: draft
+- id: q19
+  question: What's new this month for observing and debugging agents in production?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 682da0ee-cd98-4929-a1a9-04cf178ce94c
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-24'
+    title: 'Trajectories now in LangSmith: A readable view of every agent session'
+  - document_id: 1822a8c3-fce2-46b2-8ed4-6ab4d2c2a4c4
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-24'
+    title: 'New in LangSmith Engine: red teaming and automated testing'
+  - document_id: a9e849a1-002a-45d2-9cc7-c89671e8a48a
+    grade: 2
+    source: google-developers
+    published: '2026-09-16'
+    title: Agent Anomaly Detection, now in Private Preview on the Gemini Enterprise Agent Platform
+  - document_id: feb89f63-9ae5-4d9d-abf6-2905f8e65c24
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-25'
+    title: 'New in LangSmith: Engine v2, Managed Deep Agents, Fine-Tuning, and more'
+  - document_id: bbc019b3-9bbb-4d3b-8012-1e4b184dea4d
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-24'
+    title: 'LangSmith Custom Apps: Build custom interfaces around your agent data'
+  - document_id: 4e032340-7d8d-4bb9-af63-184c9c538d2b
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-03'
+    title: 'Scaling Agents in Europe & The Middle East: Lessons from Schneider Electric, Vodafone, and monday.com'
+  - document_id: c68f1d42-e763-4413-b0a0-9244b6309f1a
+    grade: 1
+    source: google-developers
+    published: '2026-09-09'
+    title: 'The Anatomy of Harness Engineering: How to Evaluate, Iterate, and Guard AI Coding Agents'
+  status: draft
+- id: q20
+  question: What are companies learning about scaling agents across their organization this month?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 4e032340-7d8d-4bb9-af63-184c9c538d2b
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-03'
+    title: 'Scaling Agents in Europe & The Middle East: Lessons from Schneider Electric, Vodafone, and monday.com'
+  - document_id: 2fa4f4b4-cdfd-45d1-a128-65591ac7e840
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-14'
+    title: 'Scaling Agents in Healthcare & Life Sciences: Lessons from Madrigal Pharmaceuticals, Abridge, and Vizient'
+  - document_id: a5fd87a9-e347-4ee4-bf54-445cd10176be
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-17'
+    title: How Included Health Built Federated Healthcare Agents with LangGraph and Deep Agents
+  - document_id: 955a1cfc-6f6d-4b5f-9a8d-2f3b33f087eb
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-22'
+    title: 'The Reliability Layer for Healthcare AI: Common LangSmith Use Cases'
+  status: draft
+- id: q21
+  question: How are coding agents changing this month?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 42f10936-6273-4484-a7bc-054549708d66
+    grade: 2
+    source: github-changelog
+    published: '2026-10-01'
+    title: GitHub Copilot can now interact with desktop apps with computer use
+  - document_id: 11019dae-75a6-4bca-b3be-dc8ab078c456
+    grade: 2
+    source: github-changelog
+    published: '2026-10-01'
+    title: GitHub Copilot in VS Code, September 2026 releases
+  - document_id: 3451e90d-0f38-415f-bbc4-cfba82035992
+    grade: 2
+    source: anthropic-engineering
+    published: '2026-10-02'
+    title: Best practices for Claude Code
+  - document_id: c68f1d42-e763-4413-b0a0-9244b6309f1a
+    grade: 2
+    source: google-developers
+    published: '2026-09-09'
+    title: 'The Anatomy of Harness Engineering: How to Evaluate, Iterate, and Guard AI Coding Agents'
+  - document_id: e36ea441-af43-4e15-99ac-4f84a6cb55a3
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-10'
+    title: How Credit Genie keeps codebase docs fresh with OpenWiki
+  - document_id: 198336e4-dee0-490e-9371-10a717f36b58
+    grade: 1
+    source: google-developers
+    published: '2026-09-23'
+    title: Introducing Support for Local AI Models in the Antigravity SDK
+  - document_id: 42d6d1ce-da41-4f27-8649-671664cfb8f0
+    grade: 1
+    source: letta-blog
+    published: '2026-09-28'
+    title: Dynamic workflows for stateful agents and decision models
+  - document_id: 47612bdc-61ae-4154-af00-4ba6a09e2500
+    grade: 1
+    source: github-changelog
+    published: '2026-10-02'
+    title: Selected models in GitHub Copilot deprecated
+  status: human_reviewed
+- id: q22
+  question: Anything new on multi-agent orchestration this month?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 46b27f1a-40ef-4b08-8193-08eb7e8cc81d
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-08'
+    title: Organizing Context in a Multi-Agent Harness
+  - document_id: 42d6d1ce-da41-4f27-8649-671664cfb8f0
+    grade: 2
+    source: letta-blog
+    published: '2026-09-28'
+    title: Dynamic workflows for stateful agents and decision models
+  - document_id: 7376b6e6-e170-459a-8e24-7109042b4673
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Build a multi-agent music production pipeline on Amazon Bedrock AgentCore Runtime Instances
+  - document_id: a5fd87a9-e347-4ee4-bf54-445cd10176be
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-17'
+    title: How Included Health Built Federated Healthcare Agents with LangGraph and Deep Agents
+  - document_id: ff07443b-e792-4101-9c4f-9663bc552bba
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Scaling cloud migrations with agentic AI on Amazon Bedrock AgentCore
+  - document_id: 2080938f-b388-40b8-b470-03ccb9079419
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-25'
+    title: Building Production Agents with Jev and LangGraph
+  - document_id: 4d61aa61-de8c-4380-be55-c1aa832ee5b0
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: Building an AI-powered contract intelligence platform with Amazon Quick and Amazon Bedrock AgentCore
+  status: draft
+- id: q23
+  question: What's new this month for agents that work inside Slack, Teams, or other chat tools?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: fa327278-b23e-4821-8122-fc2e4ed99a08
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-24'
+    title: Managed Deep Agents delivers a better user experience for agents in production
+  - document_id: 6f321ae6-e2ec-41d8-aee1-5e250c365a55
+    grade: 2
+    source: microsoft-foundry
+    published: '2026-09-24'
+    title: 'From Chatbots to Automated Agents: Routines in Microsoft Foundry Are Now Generally Available'
+  - document_id: b19cb511-f7a7-4b97-8dd8-e5cb51eadec8
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-14'
+    title: How We Built LangChain’s Paid Media Agent
+  status: draft
+- id: q24
+  question: Were any models released or retired this month?
+  type: whats_new
+  window: month
+  relevant:
+  - document_id: 58e4427b-1c7f-4a33-8e5b-834266a11bc8
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: Bring near-Astra intelligence to everyday work with GPT-6.1 Sol on Amazon Bedrock
+  - document_id: 47612bdc-61ae-4154-af00-4ba6a09e2500
+    grade: 2
+    source: github-changelog
+    published: '2026-10-02'
+    title: Selected models in GitHub Copilot deprecated
+  - document_id: a0d87eed-db3a-46dc-b459-e41219fe1020
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Amazon Bedrock expands Claude model availability to in-country inferencing in India
+  - document_id: 5f4caf22-ee7d-4ba0-a785-1f9bdbdd218c
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Introducing Anthropic models on Amazon Bedrock for in-region inference in Seoul and Singapore
+  - document_id: e3c0787b-bcaa-4ac4-a383-1736946bb497
+    grade: 1
+    source: microsoft-foundry
+    published: '2026-09-09'
+    title: 'What’s new in Microsoft Foundry: July and August 2026'
+  status: draft
+- id: q25
+  question: How are teams keeping long-running agents on track over many hours or days?
+  type: problem
+  window: all
+  relevant:
+  - document_id: f49ee21a-9a2f-4ae1-9eae-58026d6bf7a7
+    grade: 2
+    source: anthropic-engineering
+    published: '2025-11-26'
+    title: Effective harnesses for long-running agents
+  - document_id: 9f4aed7b-8e42-44c1-93e6-6b14685b8e4f
+    grade: 2
+    source: anthropic-engineering
+    published: '2026-03-24'
+    title: Harness design for long-running application development
+  - document_id: c02c8fe1-5a89-4eea-8b60-202974726b26
+    grade: 1
+    source: anthropic-engineering
+    published: '2026-02-05'
+    title: Building a C compiler with a team of parallel Claudes
+  - document_id: b9a4c5b8-38ea-4fec-9f90-2c286ed64659
+    grade: 1
+    source: anthropic-engineering
+    published: '2026-04-08'
+    title: 'Scaling Managed Agents: Decoupling the brain from the hands'
+  - document_id: 7376b6e6-e170-459a-8e24-7109042b4673
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-09-30'
+    title: Build a multi-agent music production pipeline on Amazon Bedrock AgentCore Runtime Instances
+  - document_id: 32da6d5f-0b2c-4ef2-b830-fe735e54db24
+    grade: 1
+    source: simon-agentic-engineering
+    published: '2026-04-30'
+    title: Codex CLI 0.128.0 adds /goal
+  - document_id: de90de45-417c-40d1-8a98-002449c65b56
+    grade: 1
+    source: langchain-blog
+    published: '2026-06-02'
+    title: 'Introducing Rubrics: Build Agents that Evaluate and Correct Their Work'
+  - document_id: bdf2014b-f566-4e9b-97c6-4cc3dbf0ce5b
+    grade: 1
+    source: langchain-blog
+    published: '2026-06-16'
+    title: The Art of Loop Engineering
+  - document_id: 4021fada-dadf-465c-8be1-0252914b78d4
+    grade: 1
+    source: anthropic-engineering
+    published: '2025-06-13'
+    title: How we built our multi-agent research system
+  - document_id: 52de7f2d-101f-427f-95cc-2153cd3651f1
+    grade: 1
+    source: langchain-blog
+    published: '2024-06-27'
+    title: 'Announcing LangGraph v0.1 & LangGraph Cloud: Running agents at scale, reliably'
+  status: claude_rechecked
+- id: q26
+  question: How can I cut the token cost of agents that use many tools?
+  type: problem
+  window: all
+  relevant:
+  - document_id: c6209dad-6525-475d-ab5c-396e2b216e91
+    grade: 2
+    source: anthropic-engineering
+    published: '2025-11-24'
+    title: Introducing advanced tool use on the Claude Developer Platform
+  - document_id: 0c6a966e-97c7-4de1-bfed-3962a8fc13dc
+    grade: 2
+    source: anthropic-engineering
+    published: '2025-11-04'
+    title: 'Code execution with MCP: Building more efficient agents'
+  - document_id: dc974cff-6678-482b-b3f5-589afa9e4969
+    grade: 2
+    source: letta-blog
+    published: '2025-12-01'
+    title: Programmatic Tool Calling with Any LLM
+  - document_id: b2a28c0b-bf51-4bf8-b7d5-94ebb8a74f9a
+    grade: 1
+    source: microsoft-foundry
+    published: '2026-08-17'
+    title: 'From single call to agents: five new Claude capabilities now available in Microsoft Foundry'
+  - document_id: 50c97551-7f3c-4f3e-9711-0a49995d3cce
+    grade: 1
+    source: anthropic-engineering
+    published: '2025-09-11'
+    title: Writing effective tools for agents — with agents
+  - document_id: e3c0787b-bcaa-4ac4-a383-1736946bb497
+    grade: 1
+    source: microsoft-foundry
+    published: '2026-09-09'
+    title: 'What’s new in Microsoft Foundry: July and August 2026'
+  status: draft
+- id: q27
+  question: How should I evaluate an AI agent?
+  type: problem
+  window: all
+  relevant:
+  - document_id: 5c2de8f9-d367-4e62-b410-7c0ea609266c
+    grade: 2
+    source: anthropic-engineering
+    published: '2026-01-09'
+    title: Demystifying evals for AI agents
+  - document_id: c68f1d42-e763-4413-b0a0-9244b6309f1a
+    grade: 2
+    source: google-developers
+    published: '2026-09-09'
+    title: 'The Anatomy of Harness Engineering: How to Evaluate, Iterate, and Guard AI Coding Agents'
+  - document_id: e8dbb5d6-f434-42bd-94ae-c5fb732d5b9d
+    grade: 2
+    source: letta-blog
+    published: '2025-10-23'
+    title: 'Letta Evals: Evaluating Agents That Learn'
+  - document_id: 0dc527d8-d1ec-4a34-8f87-5e50cbda13e4
+    grade: 1
+    source: google-developers
+    published: '2026-08-24'
+    title: How to Evaluate Live & Voice Agents in ADK
+  - document_id: 8f8fe93a-c434-4e3e-967c-a32074920ce3
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-20'
+    title: Can Jev Be a Better Agent Evaluator?
+  - document_id: 8bf24888-08ea-405b-ba84-f18485e60673
+    grade: 1
+    source: langchain-blog
+    published: '2024-06-26'
+    title: Aligning LLM-as-a-Judge with Human Preferences
+  - document_id: 955a1cfc-6f6d-4b5f-9a8d-2f3b33f087eb
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-22'
+    title: 'The Reliability Layer for Healthcare AI: Common LangSmith Use Cases'
+  - document_id: 4021fada-dadf-465c-8be1-0252914b78d4
+    grade: 1
+    source: anthropic-engineering
+    published: '2025-06-13'
+    title: How we built our multi-agent research system
+  - document_id: f88bf8f1-80af-475e-a983-cd56bb863df1
+    grade: 1
+    source: anthropic-engineering
+    published: '2026-02-05'
+    title: Quantifying infrastructure noise in agentic coding evals
+  status: draft
+- id: q28
+  question: How do teams give agents memory that persists across sessions?
+  type: problem
+  window: all
+  relevant:
+  - document_id: eadf4f3b-9f95-4e33-b144-466931706540
+    grade: 2
+    source: letta-blog
+    published: '2025-07-07'
+    title: 'Agent Memory: How to Build Agents That Learn and Remember'
+  - document_id: 061054bd-6e7f-4aa2-bd67-cbfffedce69f
+    grade: 2
+    source: letta-blog
+    published: '2025-05-14'
+    title: 'Memory Blocks: The Key to Agentic Context Management'
+  - document_id: 1112d0de-2a2f-4b99-8742-7e2efd5ae916
+    grade: 2
+    source: crewai-blog
+    published: '2026-03-05'
+    title: How we built Cognitive Memory for Agentic Systems
+  - document_id: 94677bde-f551-402d-96eb-754df0638d9f
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Build agent memory with NVIDIA NeMo Agent Toolkit and Amazon S3 Vectors
+  - document_id: 3193e978-9919-48a7-80aa-1cc7a25993af
+    grade: 2
+    source: langchain-blog
+    published: '2026-06-30'
+    title: 'Wiki Memory: File-Based Memory for AI Agents | LangChain'
+  - document_id: 8578c25a-e457-41f5-9cfd-5fbf2c943a93
+    grade: 1
+    source: letta-blog
+    published: '2026-04-03'
+    title: Why Memory Isn't a Plugin
+  - document_id: 471998b2-7357-443d-9eca-6dea85a76d76
+    grade: 1
+    source: letta-blog
+    published: '2025-02-06'
+    title: 'Stateful Agents: The Missing Link in LLM Intelligence'
+  - document_id: b82ad1af-d0e8-4978-9017-340953b2579e
+    grade: 1
+    source: letta-blog
+    published: '2025-12-16'
+    title: 'Letta Code: A Memory-First Coding Agent'
+  - document_id: 12c88e98-cbb9-4cd9-a22b-507564b03959
+    grade: 1
+    source: letta-blog
+    published: '2026-01-21'
+    title: 'Conversations: Shared Agent Memory Across Concurrent Experiences'
+  - document_id: fa327278-b23e-4821-8122-fc2e4ed99a08
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-24'
+    title: Managed Deep Agents delivers a better user experience for agents in production
+  - document_id: 41825da2-cf99-4504-8cbb-5d43b96b95df
+    grade: 1
+    source: letta-blog
+    published: '2025-09-30'
+    title: Introducing Claude Sonnet 4.5 and the Memory Omni-Tool in Letta
+  - document_id: a64e508a-fab1-40a9-9e4f-bb785251d166
+    grade: 1
+    source: langchain-blog
+    published: '2026-08-25'
+    title: Building Self-Correcting Memory in OpenWiki
+  status: draft
+- id: q29
+  question: How should agents be sandboxed or contained to limit the damage they can do?
+  type: problem
+  window: all
+  relevant:
+  - document_id: 1d7af96e-413b-4e86-94ab-b80169d54512
+    grade: 2
+    source: anthropic-engineering
+    published: '2026-05-25'
+    title: How we contain Claude across products
+  - document_id: b5c51457-4ab3-489f-b56b-fc5f6169964d
+    grade: 2
+    source: anthropic-engineering
+    published: '2025-10-20'
+    title: 'Beyond permission prompts: making Claude Code more secure and autonomous'
+  - document_id: b9a4c5b8-38ea-4fec-9f90-2c286ed64659
+    grade: 1
+    source: anthropic-engineering
+    published: '2026-04-08'
+    title: 'Scaling Managed Agents: Decoupling the brain from the hands'
+  - document_id: bed6ab6e-c04d-4475-901c-63cd3f2617e6
+    grade: 1
+    source: anthropic-engineering
+    published: '2026-03-25'
+    title: 'How we built Claude Code auto mode: a safer way to skip permissions'
+  - document_id: 653ae009-ee16-4df5-8cac-fc1025e670ea
+    grade: 1
+    source: google-developers
+    published: '2026-08-17'
+    title: Build zero-trust AI agents with Google's Agent Development Kit
+  - document_id: 443399a3-e358-4ed5-bb5b-06ccc0ad88b5
+    grade: 1
+    source: google-developers
+    published: '2026-09-15'
+    title: Build zero-trust AI agents that judge intent, not just syntax
+  - document_id: 03e05b1c-02e9-46d3-a7f9-f45420541e97
+    grade: 1
+    source: microsoft-foundry
+    published: '2026-09-24'
+    title: Control where your hosted agent connects with network egress in Foundry Agent Service
+  status: draft
+- id: q30
+  question: What is context engineering and why does it matter for agents?
+  type: problem
+  window: all
+  relevant:
+  - document_id: be63c733-e25f-44d3-9db5-ce3836456b9f
+    grade: 2
+    source: anthropic-engineering
+    published: '2025-09-29'
+    title: Effective context engineering for AI agents
+  - document_id: 3af2c90b-7517-4151-9600-09fa3899ae1e
+    grade: 2
+    source: langchain-blog
+    published: '2025-06-23'
+    title: The rise of "context engineering"
+  - document_id: 903c27a8-270f-4858-98f8-a0ebc7b03a85
+    grade: 2
+    source: letta-blog
+    published: '2025-07-03'
+    title: 'Anatomy of a Context Window: A Guide to Context Engineering'
+  - document_id: eadf4f3b-9f95-4e33-b144-466931706540
+    grade: 1
+    source: letta-blog
+    published: '2025-07-07'
+    title: 'Agent Memory: How to Build Agents That Learn and Remember'
+  - document_id: 46b27f1a-40ef-4b08-8193-08eb7e8cc81d
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-08'
+    title: Organizing Context in a Multi-Agent Harness
+  - document_id: 8578c25a-e457-41f5-9cfd-5fbf2c943a93
+    grade: 1
+    source: letta-blog
+    published: '2026-04-03'
+    title: Why Memory Isn't a Plugin
+  status: draft
+- id: q31
+  question: Should my first agent handle one narrow task or a broad workflow?
+  type: problem
+  window: all
+  relevant:
+  - document_id: b06f049b-7bd2-4d43-9bec-89d5f10e7db7
+    grade: 2
+    source: crewai-blog
+    published: '2026-01-29'
+    title: Your First AI Agent Should Do One Thing Badly
+  - document_id: b9a236a4-b212-42ef-862a-24e782de1da1
+    grade: 1
+    source: anthropic-engineering
+    published: '2024-12-19'
+    title: Building effective agents
+  status: draft
+- id: q32
+  question: Is retrieval-augmented generation enough for answering questions over company documents?
+  type: problem
+  window: all
+  relevant:
+  - document_id: 4d61aa61-de8c-4380-be55-c1aa832ee5b0
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-09-29'
+    title: Building an AI-powered contract intelligence platform with Amazon Quick and Amazon Bedrock AgentCore
+  - document_id: 2ada3d46-7c8b-4b7f-83dd-9459258c45a7
+    grade: 2
+    source: aws-machine-learning
+    published: '2026-10-02'
+    title: Sweep thousands of leases for compliance using Amazon Quick and the Adjudicated Query pattern
+  - document_id: 7e2b7eea-5e2a-4668-a09c-ae1b9cff55a6
+    grade: 2
+    source: langchain-blog
+    published: '2025-11-05'
+    title: Why We Rebuilt LangChain’s Chatbot and What We Learned
+  - document_id: 043f6012-4e2b-4a04-8fd5-072597ce2d2b
+    grade: 1
+    source: letta-blog
+    published: '2025-02-13'
+    title: RAG Is Not Agent Memory
+  - document_id: dc137eab-2419-41e6-affc-3c5c50ec33a4
+    grade: 1
+    source: anthropic-engineering
+    published: '2024-09-19'
+    title: Introducing Contextual Retrieval
+  - document_id: 32a656de-6cd1-4220-876f-68d35b84f102
+    grade: 1
+    source: langchain-blog
+    published: '2023-11-17'
+    title: Applying OpenAI's RAG Strategies
+  - document_id: 5c1497fb-eb40-4bf3-8e5b-bf85d4e9f30c
+    grade: 1
+    source: microsoft-foundry
+    published: '2026-09-29'
+    title: Why content extraction still matters in the GenAI era
+  - document_id: 3193e978-9919-48a7-80aa-1cc7a25993af
+    grade: 1
+    source: langchain-blog
+    published: '2026-06-30'
+    title: 'Wiki Memory: File-Based Memory for AI Agents | LangChain'
+  status: human_reviewed
+- id: q33
+  question: How do people get coding agents to verify their own work?
+  type: problem
+  window: all
+  relevant:
+  - document_id: 3451e90d-0f38-415f-bbc4-cfba82035992
+    grade: 2
+    source: anthropic-engineering
+    published: '2026-10-02'
+    title: Best practices for Claude Code
+  - document_id: 9017d521-a570-4b40-8a39-c659c9009c08
+    grade: 2
+    source: simon-agentic-engineering
+    published: '2026-06-30'
+    title: Have your agent record video demos of its work with shot-scraper video
+  - document_id: de90de45-417c-40d1-8a98-002449c65b56
+    grade: 2
+    source: langchain-blog
+    published: '2026-06-02'
+    title: 'Introducing Rubrics: Build Agents that Evaluate and Correct Their Work'
+  - document_id: c69cac71-6119-4736-b335-2ff0b64d16a7
+    grade: 2
+    source: simon-agentic-engineering
+    published: '2026-08-22'
+    title: More than just code review
+  - document_id: 9f4aed7b-8e42-44c1-93e6-6b14685b8e4f
+    grade: 1
+    source: anthropic-engineering
+    published: '2026-03-24'
+    title: Harness design for long-running application development
+  - document_id: c02c8fe1-5a89-4eea-8b60-202974726b26
+    grade: 1
+    source: anthropic-engineering
+    published: '2026-02-05'
+    title: Building a C compiler with a team of parallel Claudes
+  - document_id: c68f1d42-e763-4413-b0a0-9244b6309f1a
+    grade: 1
+    source: google-developers
+    published: '2026-09-09'
+    title: 'The Anatomy of Harness Engineering: How to Evaluate, Iterate, and Guard AI Coding Agents'
+  - document_id: bdf2014b-f566-4e9b-97c6-4cc3dbf0ce5b
+    grade: 1
+    source: langchain-blog
+    published: '2026-06-16'
+    title: The Art of Loop Engineering
+  status: draft
+- id: q34
+  question: How can agents safely work with company databases?
+  type: problem
+  window: all
+  relevant:
+  - document_id: 37810616-6aeb-4c9d-b0a4-e55df2c1f56e
+    grade: 2
+    source: crewai-blog
+    published: '2026-06-22'
+    title: Stop giving your agents database credentials
+  - document_id: b37ed6f2-0b07-499e-84a7-0e5fd7cb6591
+    grade: 1
+    source: aws-machine-learning
+    published: '2026-10-01'
+    title: Serve live, governed data in AI-built apps with Amazon Quick
+  - document_id: 424f0acb-bdd3-48f7-ad2d-5bd6e9df8c4d
+    grade: 1
+    source: crewai-blog
+    published: '2026-06-08'
+    title: How to build Agents Where Data Already Lives
+  - document_id: 78e8cef9-914f-44f7-a7ca-24f842a9ba24
+    grade: 1
+    source: langchain-blog
+    published: '2023-03-13'
+    title: LLMs and SQL
+  status: human_reviewed
+- id: q35
+  question: What caused the Claude Code quality regressions in spring 2026?
+  type: lookup
+  window: all
+  relevant:
+  - document_id: ba2077b4-a720-4b67-8ed2-b527a818ba0c
+    grade: 2
+    source: anthropic-engineering
+    published: '2026-04-23'
+    title: An update on recent Claude Code quality reports
+  distractors:
+  - document_id: bf3afb92-4467-4d43-b762-8a7945b44c5a
+    source: anthropic-engineering
+    published: '2025-09-17'
+    title: A postmortem of three recent issues
+  status: draft
+- id: q36
+  question: What is Jev?
+  type: lookup
+  window: all
+  relevant:
+  - document_id: d495bbc0-752e-47e2-b4aa-6560a37603de
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-18'
+    title: What Is Jev? A Guide to TypeSafe AI’s System One Model
+  - document_id: 8f8fe93a-c434-4e3e-967c-a32074920ce3
+    grade: 2
+    source: langchain-blog
+    published: '2026-09-20'
+    title: Can Jev Be a Better Agent Evaluator?
+  - document_id: 28eb93a7-2bbf-45e7-a78e-5d186d54bca2
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-21'
+    title: Jev is now available in LangSmith Evals
+  - document_id: 2080938f-b388-40b8-b470-03ccb9079419
+    grade: 1
+    source: langchain-blog
+    published: '2026-09-25'
+    title: Building Production Agents with Jev and LangGraph
+  status: draft
+- id: q37
+  question: Which GitHub Copilot models were deprecated, and what replaces them?
+  type: lookup
+  window: all
+  relevant:
+  - document_id: 47612bdc-61ae-4154-af00-4ba6a09e2500
+    grade: 2
+    source: github-changelog
+    published: '2026-10-02'
+    title: Selected models in GitHub Copilot deprecated
+  status: claude_rechecked
+- id: q38
+  question: What changed in the July 2026 MCP specification?
+  type: lookup
+  window: all
+  relevant:
+  - document_id: 1833df64-89cc-4d66-b5f9-8a4a680a87d3
+    grade: 2
+    source: mcp-blog
+    published: '2026-07-28'
+    title: The 2026-07-28 Specification
+  - document_id: a9b5cb39-a3e5-4bdb-8790-a72d7f32785f
+    grade: 1
+    source: mcp-blog
+    published: '2026-05-21'
+    title: The 2026-07-28 MCP Specification Release Candidate
+  - document_id: 06427085-b9e9-41c0-a538-ba88eb0cb443
+    grade: 1
+    source: mcp-blog
+    published: '2026-06-29'
+    title: Beta SDKs for the 2026-07-28 MCP Spec Release Candidate Are Here
+  distractors:
+  - document_id: 06d8ced7-d788-479d-a3c2-16795dc58f11
+    source: mcp-blog
+    published: '2025-11-25'
+    title: 'One Year of MCP: November 2025 Spec Release'
+  - document_id: ce92e2de-2468-47a4-a0f0-7417870642ae
+    source: mcp-blog
+    published: '2025-12-19'
+    title: Exploring the Future of MCP Transports
+  status: draft
+- id: q39
+  question: How does Claude Code auto mode decide what to approve?
+  type: lookup
+  window: all
+  relevant:
+  - document_id: bed6ab6e-c04d-4475-901c-63cd3f2617e6
+    grade: 2
+    source: anthropic-engineering
+    published: '2026-03-25'
+    title: 'How we built Claude Code auto mode: a safer way to skip permissions'
+  distractors:
+  - document_id: b5c51457-4ab3-489f-b56b-fc5f6169964d
+    source: anthropic-engineering
+    published: '2025-10-20'
+    title: 'Beyond permission prompts: making Claude Code more secure and autonomous'
+  status: draft

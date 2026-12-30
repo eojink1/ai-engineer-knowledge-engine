@@ -76,7 +76,6 @@ type RetrievedChunk = {
   vector_similarity: number | null;
   keyword_score: number | null;
   combined_score: number | null;
-  recency_score: number | null;
 };
 
 export type AskResponse = {

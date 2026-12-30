@@ -1,15 +1,15 @@
-import json
-import logging
 import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from typing import Literal
 
-from openai import OpenAI
+from pydantic import BaseModel
 
+from app.core.llm import openai_client
 from app.core.model_usage import ModelUsage
 from app.core.settings import settings
 from app.core.structured_logging import get_logger, log_event
-from app.domain import RELEVANCE_TIERS
+from app.domain import RelevanceTier, shorten
 
 
 logger = get_logger("relevance")
@@ -17,44 +17,25 @@ logger = get_logger("relevance")
 RELEVANCE_POLICY_VERSION = "2026-09-25-agent-engineering-v3"
 QUOTE_TOKEN_COVERAGE = 0.8
 
-RELEVANCE_RESPONSE_FORMAT = {
-    "type": "json_schema",
-    "json_schema": {
-        "name": "article_relevance",
-        "strict": True,
-        "schema": {
-            "type": "object",
-            "properties": {
-                "relevance_tier": {"type": "string", "enum": list(RELEVANCE_TIERS)},
-                "relevance_reason": {"type": "string"},
-                "agent_focus": {
-                    "type": "string",
-                    "enum": ["central", "supporting", "absent"],
-                },
-                "agent_evidence_quote": {"type": "string"},
-            },
-            "required": [
-                "relevance_tier",
-                "relevance_reason",
-                "agent_focus",
-                "agent_evidence_quote",
-            ],
-            "additionalProperties": False,
-        },
-    },
-}
+
+class RelevanceOutput(BaseModel):
+    """The model's reply for one relevance decision."""
+
+    relevance_tier: RelevanceTier
+    relevance_reason: str
+    agent_focus: Literal["central", "supporting", "absent"]
+    agent_evidence_quote: str
 
 
 @dataclass(frozen=True)
 class RelevanceDecision:
-    tier: str | None
+    tier: str
     reason: str
     generated_by: str
     status: str = "classified"
     agent_focus: str = "absent"
-    agent_evidence_quote: str = ""
 
-    def fields(self) -> dict[str, str | None]:
+    def fields(self) -> dict[str, str]:
         return {
             "relevance_tier": self.tier,
             "relevance_reason": self.reason,
@@ -64,80 +45,46 @@ class RelevanceDecision:
 
 class ArticleRelevanceService:
     def __init__(self, usage: ModelUsage | None = None, model: str | None = None) -> None:
-        self.client = OpenAI(api_key=settings.openai_api_key) if settings.openai_api_key else None
+        self.client = openai_client()
         self.usage = usage
         self.model = model or settings.chat_model
 
     def classify(self, *, title: str, raw_text: str) -> RelevanceDecision:
-        if not self.client:
-            return self._unclassified("Model relevance classification is unavailable.")
-
-        try:
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {"role": "system", "content": self._prompt()},
-                    {
-                        "role": "user",
-                        "content": f"Title: {title}\n\nSource text:\n{raw_text[:12000]}",
-                    },
-                ],
-                response_format=RELEVANCE_RESPONSE_FORMAT,
-                temperature=0.1,
-                max_completion_tokens=260,
-            )
-            if self.usage and response.usage:
-                self.usage.record_chat(
-                    response.usage.prompt_tokens,
-                    response.usage.completion_tokens,
-                )
-            payload = json.loads(response.choices[0].message.content or "{}")
-            tier = str(payload.get("relevance_tier") or "").strip().lower()
-            reason = self._shorten(
-                " ".join(str(payload.get("relevance_reason") or "").split()),
-                480,
-            )
-            agent_focus = str(payload.get("agent_focus") or "").strip().lower()
-            evidence_quote = " ".join(
-                str(payload.get("agent_evidence_quote") or "").split()
-            )[:240]
-            if (
-                tier not in RELEVANCE_TIERS
-                or not reason
-                or agent_focus not in {"central", "supporting", "absent"}
-            ):
-                return self._unclassified("Model returned an invalid relevance decision.")
-            if tier == "core" and (
-                agent_focus != "central"
-                or not self._quote_is_supported(title, raw_text, evidence_quote)
-            ):
-                return self._logged(RelevanceDecision(
-                    tier="contextual",
-                    reason=(
-                        "The model proposed core relevance without source-grounded evidence that "
-                        "agent engineering is the central subject; demoted to contextual."
-                    ),
-                    generated_by=self.model,
-                    status="corrected_unsupported_core",
-                    agent_focus=agent_focus,
-                    agent_evidence_quote=evidence_quote,
-                ))
+        """The article's relevance tier. Raises when the model call fails or returns no decision."""
+        response = self.client.chat.completions.parse(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": self._prompt()},
+                {"role": "user", "content": f"Title: {title}\n\nSource text:\n{raw_text[:12000]}"},
+            ],
+            response_format=RelevanceOutput,
+            temperature=0.1,
+            max_completion_tokens=260,
+        )
+        if self.usage and response.usage:
+            self.usage.record_chat(response.usage)
+        output = response.choices[0].message.parsed
+        reason = shorten(output.relevance_reason, 480) if output else ""
+        if not reason:
+            raise ValueError("Model returned an invalid relevance decision.")
+        tier, agent_focus = output.relevance_tier, output.agent_focus
+        if tier == "core" and (
+            agent_focus != "central"
+            or not self._quote_is_supported(title, raw_text, output.agent_evidence_quote)
+        ):
             return self._logged(RelevanceDecision(
-                tier=tier,
-                reason=reason,
+                tier="contextual",
+                reason=(
+                    "The model proposed core relevance without source-grounded evidence that "
+                    "agent engineering is the central subject; demoted to contextual."
+                ),
                 generated_by=self.model,
+                status="corrected_unsupported_core",
                 agent_focus=agent_focus,
-                agent_evidence_quote=evidence_quote,
             ))
-        except Exception as error:
-            log_event(
-                logger,
-                "relevance_generation_failed",
-                level=logging.WARNING,
-                model=self.model,
-                exception_type=type(error).__name__,
-            )
-            return self._unclassified("Model relevance classification failed.")
+        return self._logged(RelevanceDecision(
+            tier=tier, reason=reason, generated_by=self.model, agent_focus=agent_focus
+        ))
 
     @staticmethod
     def _logged(decision: RelevanceDecision) -> RelevanceDecision:
@@ -152,14 +99,6 @@ class ArticleRelevanceService:
             agent_focus=decision.agent_focus,
         )
         return decision
-
-    def _unclassified(self, reason: str) -> RelevanceDecision:
-        return RelevanceDecision(
-            tier=None,
-            reason=f"{reason} Classification pending retry.",
-            generated_by="classification-error",
-            status="failed",
-        )
 
     @staticmethod
     def _quote_is_supported(title: str, raw_text: str, quote: str) -> bool:
@@ -179,13 +118,6 @@ class ArticleRelevanceService:
             if matched / len(tokens) < QUOTE_TOKEN_COVERAGE:
                 return False
         return True
-
-    @staticmethod
-    def _shorten(value: str, limit: int) -> str:
-        if len(value) <= limit:
-            return value
-        shortened = value[: limit - 3].rsplit(" ", 1)[0].rstrip()
-        return f"{shortened}..."
 
     @staticmethod
     def _prompt() -> str:

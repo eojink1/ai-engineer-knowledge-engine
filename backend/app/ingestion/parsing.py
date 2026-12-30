@@ -1,6 +1,5 @@
 """Turn feeds, listing pages, and article pages into entries. No network access."""
 
-import json
 import re
 from datetime import datetime, timezone
 from time import struct_time
@@ -8,6 +7,8 @@ from urllib.parse import urljoin, urlparse
 
 import feedparser
 from bs4 import BeautifulSoup
+from htmldate import find_date
+from markdownify import markdownify
 
 from app.sources import SourceConfig
 
@@ -18,7 +19,7 @@ ALWAYS_REMOVED_SELECTORS = ("script", "style", "noscript", "nav", "footer", "for
 
 def source_entries(config: SourceConfig, text: str, content: bytes) -> list[dict]:
     """Entries from a source's feed or HTML listing page."""
-    if config.get("source_kind") == "html_listing":
+    if config.source_kind == "html_listing":
         return html_listing_entries(config, text)
 
     feed = feedparser.parse(content)
@@ -28,15 +29,14 @@ def source_entries(config: SourceConfig, text: str, content: bytes) -> list[dict
 
 
 def html_listing_entries(config: SourceConfig, html: str) -> list[dict]:
-    pattern = re.compile(config["link_pattern"])
-    base_url = config.get("homepage_url") or config["feed_url"]
+    pattern = re.compile(config.link_pattern)
     entries: list[dict] = []
     seen_urls: set[str] = set()
     soup = BeautifulSoup(html, "html.parser")
 
     for anchor in soup.select("a[href]"):
         href = str(anchor.get("href") or "").strip()
-        absolute_url = urljoin(base_url, href)
+        absolute_url = urljoin(config.feed_url, href)
         path = urlparse(absolute_url).path
         if not href or not pattern.search(path) or absolute_url in seen_urls:
             continue
@@ -59,24 +59,22 @@ def html_listing_entries(config: SourceConfig, html: str) -> list[dict]:
 def parse_article_page(config: SourceConfig, entry: dict, html: str, final_url: str) -> dict:
     """Replace an entry's content with the full article page, or raise ValueError."""
     soup = BeautifulSoup(html, "html.parser")
-    content = soup.select_one(config.get("content_selector", "main")) or soup.body or soup
+    # A site footer's "© <current year>" makes htmldate reject any earlier date, even the
+    # page's own publish-date metadata, and fall back to January 1 of that year.
+    for footer in soup.select("footer"):
+        footer.decompose()
+    # Meta tags, JSON-LD, <time> elements, then dates in the page text; before the
+    # content cleanup below, which drops <script> tags that may hold JSON-LD.
+    article_published = find_date(str(soup), original_date=True) or ""
+    content = soup.select_one(config.content_selector) or soup.body or soup
     for element in content.select(", ".join(ALWAYS_REMOVED_SELECTORS)):
         element.decompose()
 
     content_text = " ".join(content.get_text(" ", strip=True).split())
-    minimum_characters = int(config.get("minimum_full_article_characters", 500))
-    if len(content_text) < minimum_characters or any(
-        marker in content_text.lower() for marker in BLOCKED_PAGE_MARKERS
-    ):
-        raise ValueError(f"Full article extraction produced only {len(content_text)} characters")
+    if not content_text or any(marker in content_text.lower() for marker in BLOCKED_PAGE_MARKERS):
+        raise ValueError("Full article extraction found no text or a blocked page")
 
-    article_published = _page_published_value(soup, content)
-    date_element = soup.select_one(config["date_selector"]) if config.get("date_selector") else None
-    if not article_published and date_element:
-        article_published = date_from_text(date_element.get_text(" ", strip=True))
     published = article_published or entry.get("published")
-    if not published:
-        published = date_from_text(content.get_text(" ", strip=True)[:500])
 
     return {
         **entry,
@@ -93,7 +91,7 @@ def parse_article_page(config: SourceConfig, entry: dict, html: str, final_url: 
 def _article_title(config: SourceConfig, entry: dict, soup: BeautifulSoup, content) -> str:
     # Listing pages link with short anchor text, so they take the article's heading;
     # feeds already carry the publisher's title.
-    is_listing = config.get("source_kind") == "html_listing"
+    is_listing = config.source_kind == "html_listing"
     heading = content.select_one("h1")
     if is_listing and heading is None:
         heading = soup.select_one("h1")
@@ -112,16 +110,16 @@ def matches_config(config: SourceConfig, entry) -> bool:
     title = str(entry.get("title") or "").strip().lower()
     if any(
         title.startswith(str(prefix).strip().lower())
-        for prefix in config.get("exclude_title_prefixes", [])
+        for prefix in config.exclude_title_prefixes
     ):
         return False
-    excluded_tags = {str(tag).strip().lower() for tag in config.get("exclude_tags", [])}
+    excluded_tags = {str(tag).strip().lower() for tag in config.exclude_tags}
     if any(
         str(tag.get("term") or "").strip().lower() in excluded_tags
         for tag in entry.get("tags", [])
     ):
         return False
-    include_terms = [str(term).lower() for term in config.get("include_terms", [])]
+    include_terms = [str(term).lower() for term in config.include_terms]
     if not include_terms:
         return True
     value = " ".join([title, clean_html(entry_html(entry))]).lower()
@@ -143,8 +141,14 @@ def entry_html(entry) -> str:
 
 
 def clean_html(value: str) -> str:
-    soup = BeautifulSoup(value, "html.parser")
-    return "\n".join(line.strip() for line in soup.get_text("\n").splitlines() if line.strip())
+    """HTML as Markdown text, keeping paragraphs, lists, headings, and code blocks.
+
+    Paragraphs are separated by a blank line, which the chunker splits on. Links and
+    images are reduced to their text.
+    """
+    text = markdownify(value, heading_style="ATX", strip=["a", "img"])
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def entry_datetime(entry) -> datetime | None:
@@ -166,50 +170,6 @@ def entry_datetime(entry) -> datetime | None:
                 except ValueError:
                     continue
     return None
-
-
-def _page_published_value(soup: BeautifulSoup, content) -> str:
-    meta_selectors = (
-        'meta[property="article:published_time"]',
-        'meta[name="datePublished"]',
-        'meta[itemprop="datePublished"]',
-        'meta[name="date"]',
-    )
-    for selector in meta_selectors:
-        element = soup.select_one(selector)
-        if element and element.get("content"):
-            return str(element["content"])
-
-    for element in soup.select('script[type="application/ld+json"]'):
-        try:
-            payload = json.loads(element.string or element.get_text())
-        except (TypeError, ValueError, json.JSONDecodeError):
-            continue
-        published = _json_ld_value(payload, "datePublished")
-        if published:
-            return published
-
-    time_element = content.select_one("time[datetime]") or soup.select_one("time[datetime]")
-    if time_element and time_element.get("datetime"):
-        return str(time_element["datetime"])
-    return ""
-
-
-def _json_ld_value(value, key: str) -> str:
-    if isinstance(value, dict):
-        candidate = value.get(key)
-        if candidate:
-            return str(candidate)
-        for nested in value.values():
-            result = _json_ld_value(nested, key)
-            if result:
-                return result
-    elif isinstance(value, list):
-        for nested in value:
-            result = _json_ld_value(nested, key)
-            if result:
-                return result
-    return ""
 
 
 def date_from_text(value: str) -> str:

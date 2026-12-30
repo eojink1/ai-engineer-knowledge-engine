@@ -12,7 +12,7 @@ update_sources.yml  ->  collector (scheduled job)
   -> chunk original text -> embed -> PostgreSQL + pgvector
 
 React feed   -> GET /updates  (visible, ranked articles)
-Q&A panel    -> POST /ask     (vector + keyword + recency search -> cited answer)
+Q&A panel    -> POST /ask     (vector + keyword search -> cited answer)
 ```
 
 The collector is a scheduled job, not part of the API process. In production it runs
@@ -24,8 +24,7 @@ Every stored article is one `documents` row. Four fields decide what happens to 
 
 | Field | Meaning | Values |
 |---|---|---|
-| `extraction_status` | How much article text was obtained | `full_article`, `source_entry` (the feed's own text, by design), `feed_excerpt_only`, `title_only` |
-| `ingestion_status` | The publication gate | `published`, or `quarantined` (fetch failed or too little detail; kept only for diagnosis) |
+| `extraction_status` | How article text was obtained | `full_article` or `source_entry` (the feed's own text, by design); `feed_excerpt_only` and `title_only` are no longer written |
 | `relevance_tier` | Relevance to agent engineering | `core`, `contextual`, `excluded`; empty means classification failed and is retried next run |
 | `relevance_policy_version` | Rules version behind the tier | date string; a changed version re-classifies |
 
@@ -40,10 +39,10 @@ stored article is kept.
 ## Ranking and retrieval
 
 ```text
-importance = 45% source credibility + 45% freshness + 10% content detail
+importance = 80% freshness + 20% content detail
 freshness  = exp(-age_days / 21)
 
-retrieval  = 60% vector relevance + 25% keyword relevance + 15% recency
+retrieval  = 60% vector relevance + 25% keyword relevance (recency removed, see EVALUATION.md)
 ```
 
 Final retrieval is capped at two chunks per article so one long post cannot fill the
@@ -83,10 +82,9 @@ the feed parser or the classifiers. `tests/api/test_import_boundary.py` fails if
 | Fetch feed or page, with retries | `fetch.py` |
 | Parse feeds, HTML and dates | `parsing.py` |
 | Build a candidate article | `candidate.py`, `urls.py` |
-| Publish or quarantine | `policy.py` |
-| Decide what one article becomes (five routes) | `ingest.py` |
+| Decide what one article becomes: skip, refresh, excluded card, or full processing | `ingest.py`, `content_detail.py` |
 | Relevance tier | `relevance.py`, `prompts.py` |
-| Summary card, topic and event labels (one model call; keyword rules are the fallback) | `summary.py`, `taxonomy.py`, `content_detail.py`, `text.py` |
+| Summary card, topic and event labels (one model call) | `summary.py`, `prompts.py` |
 | Chunk | `chunking.py` |
 | Save | `store.py` |
 

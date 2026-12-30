@@ -4,8 +4,9 @@ import httpx
 import pytest
 
 from app.ingestion import fetch
-from app.ingestion.fetch import failed_fetch_entry, fetch_full_article, get_with_retries
+from app.ingestion.fetch import fetch_full_article, get_with_retries
 from app.ingestion.parsing import entry_datetime
+from tests.factories import make_source
 
 
 @pytest.fixture(autouse=True)
@@ -48,10 +49,9 @@ def test_full_article_hydration_uses_configured_content_and_json_ld_date() -> No
     </html>
     """
     transport = httpx.MockTransport(lambda request: httpx.Response(200, text=html, request=request))
-    config = {
-        "content_selector": ".article-body",
-        "minimum_full_article_characters": 50,
-    }
+    config = make_source(
+        content_selector=".article-body",
+    )
     entry = {
         "title": "Feed title",
         "link": "https://example.com/article",
@@ -81,49 +81,17 @@ def test_listing_hydration_uses_article_title_but_feed_hydration_keeps_feed_titl
         async with httpx.AsyncClient(transport=transport) as client:
             return await fetch_full_article(client, config, entry)
 
-    assert asyncio.run(hydrate({"source_kind": "html_listing", "content_selector": "article", "minimum_full_article_characters": 10}))["title"] == "Article title"
-    assert asyncio.run(hydrate({"source_kind": "rss", "content_selector": "article", "minimum_full_article_characters": 10}))["title"] == "Listing title"
+    assert asyncio.run(hydrate(make_source(source_kind="html_listing", content_selector="article")))["title"] == "Article title"
+    assert asyncio.run(hydrate(make_source(source_kind="rss", content_selector="article")))["title"] == "Listing title"
 
     generic_site_heading = "<html><body><h1>Site name</h1><div class='entryPage'><p>Useful agent implementation details.</p></div></body></html>"
     transport = httpx.MockTransport(lambda request: httpx.Response(200, text=generic_site_heading, request=request))
 
     async def hydrate_without_article_heading() -> dict:
         async with httpx.AsyncClient(transport=transport) as client:
-            return await fetch_full_article(client, {"source_kind": "atom", "content_selector": ".entryPage", "minimum_full_article_characters": 10}, entry)
+            return await fetch_full_article(client, make_source(source_kind="atom", content_selector=".entryPage"), entry)
 
     assert asyncio.run(hydrate_without_article_heading())["title"] == "Listing title"
-
-
-def test_forbidden_article_fetch_becomes_structured_feed_excerpt_fallback() -> None:
-    request = httpx.Request("GET", "https://example.com/article")
-    response = httpx.Response(403, request=request)
-    with pytest.raises(httpx.HTTPStatusError) as caught:
-        response.raise_for_status()
-
-    result = failed_fetch_entry(
-        {
-            "title": "Feed title",
-            "link": str(request.url),
-            "summary": "A short but usable feed excerpt.",
-        },
-        caught.value,
-    )
-
-    assert result["_extraction_status"] == "feed_excerpt_only"
-    assert result["_full_article_fetch_http_status"] == 403
-    assert result["_full_article_fetch_error_code"] == "http_forbidden"
-
-
-def test_incomplete_article_without_excerpt_becomes_title_only() -> None:
-
-    result = failed_fetch_entry(
-        {"title": "Feed title", "link": "https://example.com/article"},
-        ValueError("Full article extraction produced only 20 characters"),
-    )
-
-    assert result["_extraction_status"] == "title_only"
-    assert result["_full_article_fetch_http_status"] is None
-    assert result["_full_article_fetch_error_code"] == "content_incomplete"
 
 
 def test_full_article_hydration_rejects_challenge_page() -> None:
@@ -135,7 +103,7 @@ def test_full_article_hydration_rejects_challenge_page() -> None:
         async with httpx.AsyncClient(transport=transport) as client:
             return await fetch_full_article(
                 client,
-                {"content_selector": "main", "minimum_full_article_characters": 10},
+                make_source(content_selector="main"),
                 entry,
             )
 
@@ -162,7 +130,7 @@ def test_full_article_hydration_preserves_feed_date_when_page_has_none() -> None
         async with httpx.AsyncClient(transport=transport) as client:
             return await fetch_full_article(
                 client,
-                {"content_selector": "main", "minimum_full_article_characters": 50},
+                make_source(content_selector="main"),
                 entry,
             )
 
@@ -221,7 +189,7 @@ def test_retry_delay_is_capped() -> None:
     )
 
 
-def test_date_selector_supplies_date_outside_article_content() -> None:
+def test_page_date_outside_article_content_is_found() -> None:
     html = """
     <html><body><main>
       <section><p class="Hero__date">May 25, 2026</p></section>
@@ -229,12 +197,10 @@ def test_date_selector_supplies_date_outside_article_content() -> None:
     </main></body></html>
     """
     transport = httpx.MockTransport(lambda request: httpx.Response(200, text=html, request=request))
-    config = {
-        "source_kind": "html_listing",
-        "content_selector": "main article",
-        "date_selector": "[class*='__date']",
-        "minimum_full_article_characters": 10,
-    }
+    config = make_source(
+        source_kind="html_listing",
+        content_selector="main article",
+    )
 
     async def hydrate() -> dict:
         async with httpx.AsyncClient(transport=transport) as client:

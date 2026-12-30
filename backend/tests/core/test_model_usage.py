@@ -1,27 +1,30 @@
-import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 from app.core.embedding import EmbeddingService
-from app.core.model_usage import (
-    ModelUsage,
-    estimate_chat_cost_usd,
-    estimate_embedding_cost_usd,
-)
+from app.core.model_usage import ModelUsage, reported_cost
+from app.ingestion.prompts import SummaryOutput
 from app.ingestion.summary import ArticleSummaryService
 
 
-def test_known_model_costs_and_snapshots_are_estimated() -> None:
-    assert estimate_chat_cost_usd("gpt-4.1-mini", 1_000_000, 1_000_000) == 2.0
-    assert estimate_chat_cost_usd("gpt-4.1-mini-2025-04-14", 500_000, 250_000) == 0.6
-    assert estimate_embedding_cost_usd("text-embedding-3-small", 1_000_000) == 0.02
+def test_run_cost_is_the_sum_of_reported_call_costs() -> None:
+    usage = ModelUsage()
+
+    usage.record_chat(SimpleNamespace(prompt_tokens=132, completion_tokens=48, cost=0.0001296))
+    usage.record_embedding(SimpleNamespace(prompt_tokens=6, cost=1.2e-07))
+
+    assert (usage.chat_input_tokens, usage.chat_output_tokens, usage.embedding_tokens) == (132, 48, 6)
+    assert usage.cost_usd == round(0.0001296 + 1.2e-07, 8)
 
 
-def test_unknown_model_does_not_receive_a_misleading_cost() -> None:
-    usage = ModelUsage(chat_input_tokens=100, chat_output_tokens=20, embedding_tokens=50)
+def test_cost_is_unknown_once_a_call_does_not_report_it() -> None:
+    usage = ModelUsage()
 
-    assert usage.estimated_cost_usd("unknown-chat", "text-embedding-3-small") is None
-    assert usage.estimated_cost_usd("gpt-4.1-mini", "unknown-embedding") is None
+    usage.record_chat(SimpleNamespace(prompt_tokens=10, completion_tokens=5, cost=0.001))
+    usage.record_chat(SimpleNamespace(prompt_tokens=10, completion_tokens=5))  # e.g. the OpenAI API
+
+    assert usage.cost_usd is None
+    assert reported_cost(SimpleNamespace(prompt_tokens=1)) is None
 
 
 def test_summary_service_records_api_usage_without_recording_prompt_text() -> None:
@@ -30,9 +33,23 @@ def test_summary_service_records_api_usage_without_recording_prompt_text() -> No
     service.model = "gpt-test"
     service.usage = usage
     service.client = Mock()
-    service.client.chat.completions.create.return_value = SimpleNamespace(
-        usage=SimpleNamespace(prompt_tokens=120, completion_tokens=30),
-        choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({})))],
+    service.client.chat.completions.parse.return_value = SimpleNamespace(
+        usage=SimpleNamespace(prompt_tokens=120, completion_tokens=30, cost=0.000096),
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    parsed=SummaryOutput(
+                        display_headline="Release 1.0 adds an option",
+                        summary="Release 1.0 adds a documented option.",
+                        why_it_matters="Users of Example SDK get a new option.",
+                        key_points=["Adds a documented option."],
+                        main_theme="A release adds an option.",
+                        primary_topic="ai-products-engineering-infrastructure",
+                        event_type="release-update",
+                    )
+                )
+            )
+        ],
     )
 
     service.summarize(
@@ -41,17 +58,12 @@ def test_summary_service_records_api_usage_without_recording_prompt_text() -> No
         organization="Example",
         tool="Example SDK",
         source_type="official-release",
-        default_topic="ai-products-engineering-infrastructure",
-        default_event_types=["release-update"],
     )
 
     assert usage.chat_input_tokens == 120
     assert usage.chat_output_tokens == 30
-    response_format = service.client.chat.completions.create.call_args.kwargs["response_format"]
-    assert response_format["type"] == "json_schema"
-    assert response_format["json_schema"]["strict"] is True
-    event_schema = response_format["json_schema"]["schema"]["properties"]["event_type"]
-    assert event_schema["enum"] == ["release-update", "research", "guide", "analysis", "alert"]
+    assert usage.cost_usd == 0.000096
+    assert service.client.chat.completions.parse.call_args.kwargs["response_format"] is SummaryOutput
 
 
 def test_embedding_service_records_api_usage() -> None:
@@ -60,9 +72,10 @@ def test_embedding_service_records_api_usage() -> None:
     service.usage = usage
     service.client = Mock()
     service.client.embeddings.create.return_value = SimpleNamespace(
-        usage=SimpleNamespace(prompt_tokens=18, total_tokens=18),
+        usage=SimpleNamespace(prompt_tokens=18, total_tokens=18, cost=3.6e-07),
         data=[SimpleNamespace(embedding=[0.1, 0.2])],
     )
 
     assert service.embed_texts(["safe input"]) == [[0.1, 0.2]]
     assert usage.embedding_tokens == 18
+    assert usage.cost_usd == 3.6e-07

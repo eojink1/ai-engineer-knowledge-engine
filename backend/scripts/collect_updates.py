@@ -6,7 +6,7 @@ import uuid
 from dataclasses import asdict
 
 
-from app.sources import configured_sources
+from app.sources import SourceConfig, configured_sources
 from app.core.settings import settings
 from app.core.structured_logging import get_logger, log_event
 from app.db.session import SessionLocal, engine
@@ -21,14 +21,14 @@ class CollectionRunFailed(RuntimeError):
     pass
 
 
-def load_sources(source_slugs: list[str] | None = None) -> list[dict]:
+def load_sources(source_slugs: list[str] | None = None) -> list[SourceConfig]:
     sources = list(configured_sources())
     if not source_slugs:
         return sources
 
     requested = set(source_slugs)
-    selected = [source for source in sources if source["slug"] in requested]
-    missing = sorted(requested - {source["slug"] for source in selected})
+    selected = [source for source in sources if source.slug in requested]
+    missing = sorted(requested - {source.slug for source in selected})
     if missing:
         raise ValueError(f"Unknown source slug(s): {', '.join(missing)}")
     return selected

@@ -80,7 +80,7 @@ export function AboutView({
               <li><strong>Collect.</strong> Fetch selected feeds and pages, preserve provenance, and avoid duplicate records.</li>
               <li><strong>Route.</strong> Check the available source material and separate agent-focused articles from related AI.</li>
               <li><strong>Structure.</strong> Generate bounded summaries, developer impact, one category, and one event while retaining the article text.</li>
-              <li><strong>Retrieve.</strong> Combine semantic, keyword, recency, filter, and source-balancing signals.</li>
+              <li><strong>Retrieve.</strong> Combine semantic and keyword search within the selected filters.</li>
               <li><strong>Verify.</strong> Prepare answers from retrieved passages, expose sources, and validate citation identifiers.</li>
             </ol>
             <p className="method-note">
@@ -98,10 +98,8 @@ export function AboutView({
               outside the current MVP.
             </p>
             <dl className="ranking-table">
-              <div><dt>Source credibility</dt><dd>40%</dd></div>
-              <div><dt>Freshness</dt><dd>40%</dd></div>
-              <div><dt>Content detail</dt><dd>10%</dd></div>
-              <div><dt>Maturity</dt><dd>10%</dd></div>
+              <div><dt>Freshness</dt><dd>80%</dd></div>
+              <div><dt>Content detail</dt><dd>20%</dd></div>
             </dl>
           </section>
 

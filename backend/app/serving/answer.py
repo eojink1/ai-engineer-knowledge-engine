@@ -2,14 +2,14 @@ import re
 import time
 
 import tiktoken
-from openai import OpenAI
 from sqlalchemy.orm import Session
 
+from app.core.llm import openai_client
 from app.core.settings import settings
-from app.core.model_usage import estimate_chat_cost_usd
+from app.core.model_usage import reported_cost
 from app.core.structured_logging import get_logger, log_event
 from app.schemas.ask import AnswerMetrics, AskRequest, AskResponse, Citation
-from app.schemas.search import SearchRequest
+from app.schemas.search import SearchFilters, SearchRequest
 from app.serving.search import SearchService
 
 
@@ -19,29 +19,12 @@ logger = get_logger("answer")
 class AnswerService:
     def __init__(self, db: Session) -> None:
         self.db = db
-        if not settings.openai_api_key:
-            raise ValueError("OPENAI_API_KEY is required for answer generation.")
-        self.client = OpenAI(api_key=settings.openai_api_key)
+        self.client = openai_client()
 
     def answer(self, request: AskRequest) -> AskResponse:
         started = time.perf_counter()
-        retrieval = SearchService(self.db).search(
-            SearchRequest(
-                query=request.question,
-                top_k=request.top_k,
-                source_names=request.source_names,
-                tools=request.tools,
-                categories=request.categories,
-                event_types=request.event_types,
-                source_types=request.source_types,
-                include_contextual=request.include_contextual,
-                collection=request.collection,
-                published_after=request.published_after,
-                published_before=request.published_before,
-                search_mode=request.search_mode,
-                retrieval_strategy=request.retrieval_strategy,
-            )
-        )
+        filters = request.model_dump(include=set(SearchFilters.model_fields))
+        retrieval = SearchService(self.db).search(SearchRequest(query=request.question, **filters))
 
         warning = self._retrieval_warning(retrieval.results, request.min_similarity)
         if warning:
@@ -68,7 +51,6 @@ class AnswerService:
         context_chunks = self._context_chunks(
             retrieval.results,
             max_tokens=min(request.max_context_tokens, settings.max_context_tokens),
-            prefer_document_diversity=self._requires_document_diversity(request),
         )
         context = self._build_context(context_chunks)
         llm_started = time.perf_counter()
@@ -121,7 +103,7 @@ class AnswerService:
         prompt_tokens = usage.prompt_tokens if usage else context_tokens
         citation_ids, citation_warnings = self._citation_ids(answer, len(context_chunks))
 
-        estimated_cost_usd = self._estimate_cost(prompt_tokens, completion_tokens)
+        cost_usd = reported_cost(usage) if usage else None
         result = AskResponse(
             answer=answer,
             citations=[
@@ -143,7 +125,7 @@ class AnswerService:
                 total_ms=self._elapsed_ms(started),
                 context_tokens=context_tokens,
                 completion_tokens=completion_tokens,
-                estimated_cost_usd=estimated_cost_usd or 0,
+                estimated_cost_usd=cost_usd or 0,
             ),
             retrieval_warning=None,
             citation_warnings=citation_warnings,
@@ -155,7 +137,7 @@ class AnswerService:
             model=settings.chat_model,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
-            estimated_model_cost_usd=estimated_cost_usd,
+            model_cost_usd=cost_usd,
             retrieved_chunks=len(retrieval.results),
             context_chunks=len(context_chunks),
             citations=len(result.citations),
@@ -181,21 +163,10 @@ class AnswerService:
 
         return None
 
-    def _context_chunks(
-        self,
-        chunks,
-        max_tokens: int,
-        *,
-        prefer_document_diversity: bool = False,
-    ):
-        ordered_chunks = (
-            self._document_diverse_order(chunks)
-            if prefer_document_diversity
-            else list(chunks)
-        )
+    def _context_chunks(self, chunks, max_tokens: int):
         selected = []
         total_tokens = 0
-        for chunk in ordered_chunks:
+        for chunk in chunks:
             block = self._context_block(chunk, len(selected) + 1)
             if selected:
                 block = "\n\n---\n\n" + block
@@ -205,38 +176,6 @@ class AnswerService:
             selected.append(chunk)
             total_tokens += chunk_tokens
         return selected
-
-    def _document_diverse_order(self, chunks):
-        first_by_document = []
-        repeated_documents = []
-        seen: set[str] = set()
-        for chunk in chunks:
-            identity = self._context_document_identity(chunk)
-            if identity in seen:
-                repeated_documents.append(chunk)
-                continue
-            seen.add(identity)
-            first_by_document.append(chunk)
-        return [*first_by_document, *repeated_documents]
-
-    def _context_document_identity(self, chunk) -> str:
-        url = str(getattr(chunk, "url", "") or "").strip().lower().rstrip("/")
-        if url:
-            return url
-        return str(getattr(chunk, "document_id", ""))
-
-    def _requires_document_diversity(self, request: AskRequest) -> bool:
-        if request.retrieval_strategy == "source_balanced":
-            return True
-        if request.source_names and len(request.source_names) > 1:
-            return True
-        return bool(
-            re.search(
-                r"\b(?:compare|comparison|versus|vs\.?|across)\b",
-                request.question,
-                flags=re.IGNORECASE,
-            )
-        )
 
     def _build_context(self, chunks) -> str:
         parts = []
@@ -288,13 +227,6 @@ class AnswerService:
     def _count_tokens(self, text: str) -> int:
         encoding = tiktoken.get_encoding("cl100k_base")
         return len(encoding.encode(text))
-
-    def _estimate_cost(self, prompt_tokens: int, completion_tokens: int) -> float | None:
-        return estimate_chat_cost_usd(
-            settings.chat_model,
-            prompt_tokens,
-            completion_tokens,
-        )
 
     def _elapsed_ms(self, started: float) -> int:
         return int((time.perf_counter() - started) * 1000)

@@ -6,14 +6,12 @@ import uuid
 from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Chunk, Document
+from app.db.models import Chunk, Document, chunk_search_vector
 from app.ingestion.candidate import ArticleCandidate
-from app.ingestion.urls import url_candidates
 
 
 # Every column ingestion manages, with the value it takes when a write omits it.
 FIELD_DEFAULTS: dict = {
-    "ingestion_status": "published",
     "extraction_status": "source_entry",
     "relevance_tier": None,
     "relevance_reason": None,
@@ -35,13 +33,9 @@ def apply_fields(document: Document, fields: dict) -> None:
         setattr(document, name, list(value or []) if isinstance(default, list) else value or default)
 
 
-def current_fields(document: Document) -> dict:
-    return {name: getattr(document, name) for name in FIELD_DEFAULTS}
-
-
 def find_existing_article(db: Session, candidate: ArticleCandidate) -> Document | None:
     """Match by normalized URL, or by the same source, title, and content."""
-    same_url = Document.url.in_(url_candidates(candidate.raw_url))
+    same_url = Document.url == candidate.url
     same_content = and_(
         Document.source_name == candidate.source_slug,
         Document.title == candidate.title[:500],
@@ -55,8 +49,6 @@ def save_article(
     existing: Document | None,
     candidate: ArticleCandidate,
     fields: dict,
-    *,
-    update_url: bool = False,
 ) -> Document:
     """Create the article or overwrite the stored one; an update drops its old chunks."""
     if existing is None:
@@ -77,8 +69,6 @@ def save_article(
 
     existing.source_name = candidate.source_slug
     existing.title = candidate.title[:500]
-    if update_url:
-        existing.url = candidate.url
     existing.raw_text = candidate.raw_text
     existing.content_hash = candidate.content_hash
     existing.fetched_at = candidate.fetched_at
@@ -103,6 +93,7 @@ def add_chunks(db: Session, document: Document, chunks, embeddings) -> int:
                 embedding=embedding,
                 token_count=chunk.token_count,
                 content_hash=hashlib.sha256(chunk.content.encode("utf-8")).hexdigest(),
+                search_vector=chunk_search_vector(document.title, chunk.content),
             )
         )
     return len(chunks)

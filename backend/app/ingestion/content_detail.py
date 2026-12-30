@@ -3,15 +3,6 @@ import re
 
 SPARSE_BODY_WORDS = 50
 SPARSE_SUBSTANTIVE_SENTENCES = 2
-IMPORTANT_SPARSE_EVENT_TYPES = frozenset(
-    {
-        "alert",
-        "security-issue",
-        "breaking-change",
-        "deprecation",
-        "incident",
-    }
-)
 
 
 def classify_content_detail(title: str, raw_text: str) -> str:

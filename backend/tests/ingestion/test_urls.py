@@ -1,4 +1,4 @@
-from app.ingestion.urls import normalize_url, url_candidates
+from app.ingestion.urls import normalize_url
 
 
 def test_document_urls_normalize_trailing_slashes_without_losing_fragments():
@@ -7,12 +7,6 @@ def test_document_urls_normalize_trailing_slashes_without_losing_fragments():
         normalize_url("https://example.com/releases/item/#details")
         == "https://example.com/releases/item#details"
     )
-    assert url_candidates(
-        "https://example.com/releases/item/"
-    ) == [
-        "https://example.com/releases/item",
-        "https://example.com/releases/item/",
-    ]
 
 
 def test_document_urls_normalize_hosts_queries_and_tracking_parameters():

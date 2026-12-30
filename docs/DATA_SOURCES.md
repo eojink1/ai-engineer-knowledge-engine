@@ -13,7 +13,7 @@ Sources are assigned one of two quality tiers:
 - `primary`: first-party releases, changelogs, product news, research, and engineering posts
 - `curated`: publications selected for consistent technical synthesis and editorial judgment
 
-Primary sources use a credibility weight of `1.0` by default. Curated analysis is weighted below original evidence and is visibly labeled in the feed.
+Curated analysis is visibly labeled in the feed.
 
 ## Configured Sources
 
@@ -58,7 +58,7 @@ safety-evaluation-governance
 Each taxonomy-v2 article has exactly one broad primary topic and at most one event:
 `release-update`, `research`, `guide`, `analysis`, or `alert`. `topic_tags` remains
 an empty compatibility field. Source type is a source attribute, not a reader-facing topic category. Allowed values are defined in
-`backend/app/ingestion/taxonomy.py`.
+`backend/app/domain.py`.
 
 ## Stored Layers
 

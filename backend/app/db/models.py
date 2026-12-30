@@ -15,7 +15,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.sql import func
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -35,17 +35,12 @@ class Document(Base):
         Index("documents_primary_topic_idx", "primary_topic"),
         Index(
             "documents_feed_scope_idx",
-            "ingestion_status",
             "relevance_tier",
             "source_name",
             literal_column("published_at DESC"),
         ),
         CheckConstraint(
-            "ingestion_status IN ('published', 'quarantined')",
-            name="ck_documents_ingestion_status",
-        ),
-        CheckConstraint(
-            "extraction_status IN ('full_article', 'source_entry', 'feed_excerpt_only', 'title_only')",
+            "extraction_status IN ('full_article', 'source_entry')",
             name="ck_documents_extraction_status",
         ),
         CheckConstraint(
@@ -72,9 +67,6 @@ class Document(Base):
         DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), server_default=func.now()
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime)
-    ingestion_status: Mapped[str] = mapped_column(
-        String(32), default="published", server_default="published"
-    )
     extraction_status: Mapped[str] = mapped_column(
         String(32), default="source_entry", server_default="source_entry"
     )
@@ -113,7 +105,7 @@ class CollectionSourceRun(Base):
     updates_created: Mapped[int] = mapped_column(Integer, default=0)
     updates_changed: Mapped[int] = mapped_column(Integer, default=0)
     updates_unchanged: Mapped[int] = mapped_column(Integer, default=0)
-    updates_quarantined: Mapped[int] = mapped_column(Integer, default=0)
+    updates_skipped: Mapped[int] = mapped_column(Integer, default=0)
     chunks_written: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text)
 
@@ -130,11 +122,7 @@ class Chunk(Base):
             postgresql_using="hnsw",
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
-        Index(
-            "chunks_content_fts_idx",
-            func.to_tsvector(literal_column("'english'"), literal_column("content")),
-            postgresql_using="gin",
-        ),
+        Index("chunks_search_vector_idx", "search_vector", postgresql_using="gin"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -144,5 +132,16 @@ class Chunk(Base):
     embedding: Mapped[list[float]] = mapped_column(Vector(1536))
     token_count: Mapped[int] = mapped_column(Integer)
     content_hash: Mapped[str] = mapped_column(String(128))
+    # Title words weigh more than body words in keyword search; filled by chunk_search_vector.
+    search_vector: Mapped[str] = mapped_column(TSVECTOR)
 
     document: Mapped[Document] = relationship(back_populates="chunks")
+
+
+def chunk_search_vector(title, content):
+    """The chunk's full-text search vector: title at weight A, content at weight D.
+    Migration 20261003_0018 backfills with the same expression."""
+    english = literal_column("'english'")
+    return func.setweight(func.to_tsvector(english, title), literal_column("'A'")).op("||")(
+        func.setweight(func.to_tsvector(english, content), literal_column("'D'"))
+    )

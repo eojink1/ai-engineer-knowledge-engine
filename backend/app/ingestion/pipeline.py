@@ -16,12 +16,11 @@ from sqlalchemy.orm import Session
 
 from app.core.embedding import EmbeddingService
 from app.core.model_usage import ModelUsage
-from app.core.settings import settings
 from app.core.structured_logging import get_logger, log_event, safe_url
 from app.db.models import CollectionSourceRun
 from app.ingestion.chunking import ChunkingService
 from app.ingestion.ingest import ArticleIngestor, utc_now
-from app.ingestion.fetch import failed_fetch_entry, fetch_full_article, get_with_retries
+from app.ingestion.fetch import fetch_full_article, get_with_retries
 from app.ingestion.parsing import entry_datetime, matches_config, source_entries
 from app.ingestion.relevance import (
     ArticleRelevanceService,
@@ -37,7 +36,7 @@ SOURCE_COUNT_KEYS = (
     "updates_created",
     "updates_changed",
     "updates_unchanged",
-    "updates_quarantined",
+    "updates_skipped",
     "chunks_written",
 )
 
@@ -48,13 +47,13 @@ class CollectionResult:
     updates_created: int = 0
     updates_changed: int = 0
     updates_unchanged: int = 0
-    updates_quarantined: int = 0
+    updates_skipped: int = 0
     chunks_written: int = 0
     errors: int = 0
     chat_input_tokens: int = 0
     chat_output_tokens: int = 0
     embedding_tokens: int = 0
-    estimated_model_cost_usd: float | None = None
+    model_cost_usd: float | None = None
 
 
 class IngestionPipeline:
@@ -107,17 +106,14 @@ class IngestionPipeline:
             chat_input_tokens=self.usage.chat_input_tokens,
             chat_output_tokens=self.usage.chat_output_tokens,
             embedding_tokens=self.usage.embedding_tokens,
-            estimated_model_cost_usd=self.usage.estimated_cost_usd(
-                settings.chat_model,
-                settings.embedding_model,
-            ),
+            model_cost_usd=self.usage.cost_usd,
         )
 
     async def _collect_source(
         self, client: httpx.AsyncClient, config: SourceConfig, max_items: int
     ) -> dict[str, int] | None:
         """Ingest one source and record its run; None when the source failed."""
-        source_slug = config["slug"]
+        source_slug = config.slug
         started_at = utc_now()
         started = time.perf_counter()
         counts = dict.fromkeys(SOURCE_COUNT_KEYS, 0)
@@ -167,13 +163,15 @@ class IngestionPipeline:
 
     async def _matching_entries(self, client: httpx.AsyncClient, config: SourceConfig):
         """Yield the source's entries that pass its filters, with full articles fetched."""
-        source_slug = config["slug"]
-        is_listing = config.get("source_kind") == "html_listing"
-        response = await get_with_retries(client, config["feed_url"], run_id=self.run_id)
+        source_slug = config.slug
+        is_listing = config.source_kind == "html_listing"
+        response = await get_with_retries(client, config.feed_url, run_id=self.run_id)
         for entry in source_entries(config, response.text, response.content):
             if is_listing:
-                entry = await fetch_full_article(client, config, entry, run_id=self.run_id)
-            if config.get("require_published_date") and not entry_datetime(entry):
+                entry = await self._full_article(client, config, entry)
+                if entry is None:
+                    continue
+            if config.require_published_date and not entry_datetime(entry):
                 log_event(
                     logger,
                     "source_entry_skipped",
@@ -186,23 +184,34 @@ class IngestionPipeline:
                 continue
             if not matches_config(config, entry):
                 continue
-            if config.get("fetch_full_article") and not is_listing:
-                try:
-                    entry = await fetch_full_article(client, config, entry, run_id=self.run_id)
-                except (httpx.HTTPError, ValueError) as error:
-                    entry = failed_fetch_entry(entry, error)
-                    log_event(
-                        logger,
-                        "full_article_fetch_failed",
-                        level=logging.WARNING,
-                        run_id=self.run_id,
-                        source_slug=source_slug,
-                        url=safe_url(entry.get("link")),
-                        http_status=entry["_full_article_fetch_http_status"],
-                        error_code=entry["_full_article_fetch_error_code"],
-                        exception_type=type(error).__name__,
-                    )
+            if config.fetch_full_article and not is_listing:
+                entry = await self._full_article(client, config, entry)
+                if entry is None:
+                    continue
             yield entry
+
+    async def _full_article(
+        self, client: httpx.AsyncClient, config: SourceConfig, entry: dict
+    ) -> dict | None:
+        """The entry with its full article page, or None to skip it until the next run."""
+        try:
+            return await fetch_full_article(client, config, entry, run_id=self.run_id)
+        except (httpx.HTTPError, ValueError) as error:
+            log_event(
+                logger,
+                "full_article_fetch_failed",
+                level=logging.WARNING,
+                run_id=self.run_id,
+                source_slug=config.slug,
+                url=safe_url(entry.get("link")),
+                http_status=(
+                    error.response.status_code
+                    if isinstance(error, httpx.HTTPStatusError)
+                    else None
+                ),
+                exception_type=type(error).__name__,
+            )
+            return None
 
     def _record_source_run(self, source_slug: str, started_at: datetime, **fields) -> None:
         self.db.add(

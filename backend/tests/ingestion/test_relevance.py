@@ -1,4 +1,3 @@
-import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -8,31 +7,31 @@ from app.core.model_usage import ModelUsage
 from app.ingestion.relevance import (
     RELEVANCE_POLICY_VERSION,
     ArticleRelevanceService,
+    RelevanceOutput,
 )
 
 
-def test_relevance_classification_uses_strict_agent_engineering_schema() -> None:
-    usage = ModelUsage()
+def service_replying(usage=None, **fields) -> ArticleRelevanceService:
+    """A relevance service whose model returns these fields, as the SDK's .parse() does."""
     service = ArticleRelevanceService.__new__(ArticleRelevanceService)
     service.model = "gpt-test"
     service.usage = usage
     service.client = Mock()
-    service.client.chat.completions.create.return_value = SimpleNamespace(
+    service.client.chat.completions.parse.return_value = SimpleNamespace(
         usage=SimpleNamespace(prompt_tokens=30, completion_tokens=10),
-        choices=[
-            SimpleNamespace(
-                message=SimpleNamespace(
-                    content=json.dumps(
-                        {
-                            "relevance_tier": "contextual",
-                            "relevance_reason": "A foundation-model release informs agent builders.",
-                            "agent_focus": "supporting",
-                            "agent_evidence_quote": "",
-                        }
-                    )
-                )
-            )
-        ],
+        choices=[SimpleNamespace(message=SimpleNamespace(parsed=RelevanceOutput(**fields)))],
+    )
+    return service
+
+
+def test_relevance_classification_uses_the_structured_output_model() -> None:
+    usage = ModelUsage()
+    service = service_replying(
+        usage,
+        relevance_tier="contextual",
+        relevance_reason="A foundation-model release informs agent builders.",
+        agent_focus="supporting",
+        agent_evidence_quote="",
     )
 
     decision = service.classify(
@@ -45,48 +44,32 @@ def test_relevance_classification_uses_strict_agent_engineering_schema() -> None
     assert decision.generated_by == "gpt-test"
     assert decision.agent_focus == "supporting"
     assert decision.fields()["relevance_policy_version"] == RELEVANCE_POLICY_VERSION
-    response_format = service.client.chat.completions.create.call_args.kwargs["response_format"]
-    assert response_format["type"] == "json_schema"
-    assert response_format["json_schema"]["strict"] is True
+    assert service.client.chat.completions.parse.call_args.kwargs["response_format"] is RelevanceOutput
     assert usage.chat_input_tokens == 30
 
 
-def test_relevance_failure_is_unclassified() -> None:
-    service = ArticleRelevanceService.__new__(ArticleRelevanceService)
-    service.model = "gpt-test"
-    service.usage = None
-    service.client = Mock()
-    service.client.chat.completions.create.side_effect = RuntimeError("unavailable")
+def test_empty_reason_raises_so_the_article_is_retried() -> None:
+    service = service_replying(
+        relevance_tier="core", relevance_reason=" ", agent_focus="central", agent_evidence_quote=""
+    )
 
-    decision = service.classify(title="Unknown update", raw_text="Unknown update")
+    with pytest.raises(ValueError, match="invalid relevance decision"):
+        service.classify(title="Unknown update", raw_text="Unknown update")
 
-    assert decision.tier is None
-    assert decision.status == "failed"
-    assert decision.generated_by == "classification-error"
-    assert "pending retry" in decision.reason.lower()
+
+def test_reply_outside_the_allowed_values_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        RelevanceOutput(
+            relevance_tier="maybe", relevance_reason="r", agent_focus="central", agent_evidence_quote=""
+        )
 
 
 def test_unsupported_core_claim_is_deterministically_demoted() -> None:
-    service = ArticleRelevanceService.__new__(ArticleRelevanceService)
-    service.model = "gpt-test"
-    service.usage = None
-    service.client = Mock()
-    service.client.chat.completions.create.return_value = SimpleNamespace(
-        usage=None,
-        choices=[
-            SimpleNamespace(
-                message=SimpleNamespace(
-                    content=json.dumps(
-                        {
-                            "relevance_tier": "core",
-                            "relevance_reason": "Kernel tuning supports agent computation.",
-                            "agent_focus": "central",
-                            "agent_evidence_quote": "AI agent computation kernels",
-                        }
-                    )
-                )
-            )
-        ],
+    service = service_replying(
+        relevance_tier="core",
+        relevance_reason="Kernel tuning supports agent computation.",
+        agent_focus="central",
+        agent_evidence_quote="AI agent computation kernels",
     )
 
     decision = service.classify(
@@ -99,26 +82,11 @@ def test_unsupported_core_claim_is_deterministically_demoted() -> None:
 
 
 def test_core_claim_accepts_an_exact_agent_evidence_quote() -> None:
-    service = ArticleRelevanceService.__new__(ArticleRelevanceService)
-    service.model = "gpt-test"
-    service.usage = None
-    service.client = Mock()
-    service.client.chat.completions.create.return_value = SimpleNamespace(
-        usage=None,
-        choices=[
-            SimpleNamespace(
-                message=SimpleNamespace(
-                    content=json.dumps(
-                        {
-                            "relevance_tier": "core",
-                            "relevance_reason": "The article evaluates production AI agents.",
-                            "agent_focus": "central",
-                            "agent_evidence_quote": "evaluating production AI agents",
-                        }
-                    )
-                )
-            )
-        ],
+    service = service_replying(
+        relevance_tier="core",
+        relevance_reason="The article evaluates production AI agents.",
+        agent_focus="central",
+        agent_evidence_quote="evaluating production AI agents",
     )
 
     decision = service.classify(

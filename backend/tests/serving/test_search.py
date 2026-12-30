@@ -1,12 +1,11 @@
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
-from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
 from app.db.models import Chunk, Document
-from app.schemas.ask import AskRequest
 from app.schemas.search import SearchRequest
 from app.serving.search import Candidate, SearchService
 
@@ -23,13 +22,13 @@ def candidate(
     )
 
 
-def test_retrieval_limits_chunks_per_document():
+def test_retrieval_returns_one_chunk_per_article():
     service = SearchService.__new__(SearchService)
-    candidates = [candidate("a"), candidate("a"), candidate("a"), candidate("b"), candidate("c")]
+    candidates = [candidate("a"), candidate("a"), candidate("b"), candidate("c"), candidate("d")]
 
-    selected = service._diversify_documents(candidates, limit=4, max_per_document=2)
+    selected = service._best_chunk_per_article(candidates, limit=3)
 
-    assert [item.document.id for item in selected] == ["a", "a", "b", "c"]
+    assert [item.document.id for item in selected] == ["a", "b", "c"]
 
 
 def test_retrieval_skips_title_only_chunks_when_document_has_substantive_candidates():
@@ -40,78 +39,69 @@ def test_retrieval_skips_title_only_chunks_when_document_has_substantive_candida
         candidate("b", title="Release B", content="Release B"),
     ]
 
-    selected = service._diversify_documents(candidates, limit=3, max_per_document=2)
+    selected = service._best_chunk_per_article(candidates, limit=3)
 
     assert [item.document.id for item in selected] == ["a", "b"]
     assert selected[0].chunk.content.endswith("Detailed change.")
 
 
-def test_keyword_scoring_rewards_distinctive_title_matches() -> None:
+def test_hybrid_ranks_by_reciprocal_rank_fusion() -> None:
     service = SearchService.__new__(SearchService)
-    query = "Which vLLM release candidate fixed P/D with the DP Supervisor?"
-    terms = service._keyword_terms(query)
+    vector_top = candidate("vector-top")
+    vector_top.vector_similarity = 0.9
+    both = candidate("both")
+    both.vector_similarity, both.keyword_score = 0.5, 0.2
+    keyword_top = candidate("keyword-top")
+    keyword_top.keyword_score = 5.0
 
-    exact_score = service._keyword_match_score(
-        query,
-        terms,
-        "v0.24.0rc2: Fix P/D with DP Supervisor",
-        "Fix P/D with DP Supervisor.",
-    )
-    long_changelog_score = service._keyword_match_score(
-        query,
-        terms,
-        "v0.24.0",
-        "The vLLM release contains many fixes, including DP Supervisor changes.",
-    )
+    ranked = service._rank_candidates([vector_top, both, keyword_top], "hybrid")
 
-    assert exact_score > long_changelog_score
+    # Second in both rankings (1.5/62 + 1/62) beats first in only one; the keyword score's
+    # size (5.0 vs 0.2) does not matter, only its rank.
+    assert [item.document.id for item in ranked] == ["both", "vector-top", "keyword-top"]
+    assert ranked[0].combined_score == pytest.approx(2.5 / 62)
+    assert ranked[1].combined_score == pytest.approx(1.5 / 61)
 
 
-def test_keyword_terms_drop_generic_update_language() -> None:
+def test_rerank_orders_by_grade_and_keeps_fused_order_for_ties(monkeypatch) -> None:
     service = SearchService.__new__(SearchService)
+    pool = [candidate(name, content=name) for name in ["a", "b", "c", "d"]]
+    monkeypatch.setattr("app.serving.search.grade_results", lambda query, results: [1, 3, 1, 2])
 
-    terms = service._keyword_terms("What did OpenAI announce in the GPT-Live update?")
-
-    assert terms == ["openai", "announce", "gpt", "live"]
+    assert [item.document.id for item in service._reranked("q", pool)] == ["b", "d", "a", "c"]
 
 
-def test_keyword_normalization_treats_common_separators_as_spaces() -> None:
+def test_rerank_failure_keeps_fused_order(monkeypatch) -> None:
     service = SearchService.__new__(SearchService)
+    pool = [candidate(name, content=name) for name in ["a", "b"]]
 
-    terms = service._keyword_terms(
-        "Compare agent-security, agent_security, and agent/security."
-    )
+    def fail(query, results):
+        raise TimeoutError("model timed out")
 
-    assert terms == ["agent", "security"]
+    monkeypatch.setattr("app.serving.search.grade_results", fail)
+
+    assert service._reranked("q", pool) == pool
 
 
-def test_keyword_scoring_matches_hyphenated_query_to_spaced_title() -> None:
+def test_keyword_search_uses_postgres_full_text_search_with_any_word_matching() -> None:
+    db = MagicMock()
+    db.execute.return_value.all.return_value = []
     service = SearchService.__new__(SearchService)
-    query = "DeepMind agent-security"
-    terms = service._keyword_terms(query)
+    service.db = db
 
-    hyphenated_score = service._keyword_match_score(
-        query,
-        terms,
-        "DeepMind Agent-Security",
-        "",
-    )
-    spaced_score = service._keyword_match_score(
-        query,
-        terms,
-        "DeepMind Agent Security",
-        "",
-    )
+    service._keyword_candidates(SearchRequest(query="How can agents use databases?"), limit=10)
 
-    assert spaced_score == hyphenated_score
-    assert spaced_score > 0
+    sql = str(db.execute.call_args.args[0].compile(dialect=postgresql.dialect()))
+    assert "chunks.search_vector @@" in sql
+    assert "replace(CAST(plainto_tsquery('english'" in sql
+    assert "ts_rank_cd(" in sql
 
 
-def test_update_retrieval_only_queries_published_documents() -> None:
+def test_update_retrieval_only_queries_visible_documents() -> None:
     service = SearchService.__new__(SearchService)
     statement = service._apply_filters(
         select(Chunk, Document).join(Document, Chunk.document_id == Document.id),
-        SearchRequest(query="agents", collection="updates", search_mode="keyword"),
+        SearchRequest(query="agents", search_mode="keyword"),
     )
 
     sql = str(
@@ -122,21 +112,10 @@ def test_update_retrieval_only_queries_published_documents() -> None:
     )
 
     assert "documents.source_type" not in sql
-    assert "ingestion_status" in sql
-    assert "published" in sql
     assert "anthropic-engineering" in sql
     assert "relevance_tier" in sql
     assert "core" in sql
     assert "documents.relevance_tier IS NULL" not in sql
-
-
-def test_search_and_answers_accept_only_article_collection() -> None:
-    assert SearchRequest(query="agents").collection == "updates"
-    assert AskRequest(question="What changed?").collection == "updates"
-    with pytest.raises(ValidationError):
-        SearchRequest(query="agents", collection="docs")
-    with pytest.raises(ValidationError):
-        AskRequest(question="What changed?", collection="all")
 
 
 def test_contextual_retrieval_requires_explicit_inclusion() -> None:
@@ -144,13 +123,12 @@ def test_contextual_retrieval_requires_explicit_inclusion() -> None:
     base = select(Chunk, Document).join(Document, Chunk.document_id == Document.id)
     default_statement = service._apply_filters(
         base,
-        SearchRequest(query="agents", collection="updates", search_mode="keyword"),
+        SearchRequest(query="agents", search_mode="keyword"),
     )
     contextual_statement = service._apply_filters(
         base,
         SearchRequest(
             query="agents",
-            collection="updates",
             search_mode="keyword",
             include_contextual=True,
         ),
@@ -171,3 +149,4 @@ def test_contextual_retrieval_requires_explicit_inclusion() -> None:
     assert "contextual" not in default_sql
     assert "contextual" in contextual_sql
     assert "excluded" not in contextual_sql
+

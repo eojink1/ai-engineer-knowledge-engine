@@ -1,20 +1,28 @@
-import math
-import re
+import logging
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import Text, cast, func, literal_column, select
+from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import Session
 
 from app.db.models import Chunk, Document
 from app.schemas.search import RetrievedChunk, RetrievalMetrics, SearchRequest, SearchResponse
 from app.core.embedding import EmbeddingService
+from app.core.structured_logging import get_logger, log_event
+from app.serving.rerank import grade_results
 from app.serving.visibility import visible_article_clause
 from app.sources import (
-    source_attribute,
+    get_source,
     source_slugs_with,
 )
+
+ENGLISH = literal_column("'english'")
+# Articles the reranker grades; ~19 distinct articles reach the candidate pool on average.
+RERANK_POOL = 30
+
+logger = get_logger("search")
 
 
 @dataclass
@@ -24,14 +32,15 @@ class Candidate:
     vector_similarity: float | None = None
     keyword_score: float | None = None
     keyword_normalized: float | None = None
-    recency_score: float = 0
     combined_score: float = 0
 
 
 class SearchService:
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, rerank: bool = True) -> None:
         self.db = db
         self.embedding_service = EmbeddingService()
+        # The evaluation turns it off to measure the retrievers alone.
+        self.rerank = rerank
 
     def search(self, request: SearchRequest) -> SearchResponse:
         started = time.perf_counter()
@@ -42,14 +51,17 @@ class SearchService:
         embedding_ms = self._elapsed_ms(embedding_started)
 
         retrieval_started = time.perf_counter()
-        if request.retrieval_strategy == "source_balanced":
-            candidates = self._source_balanced_candidates(request, query_embedding)
-        else:
-            candidates = self._standard_candidates(request, query_embedding)
+        candidates = self._candidates(request, query_embedding)
         retrieval_ms = self._elapsed_ms(retrieval_started)
 
         ranked_candidates = self._rank_candidates(candidates, request.search_mode)
-        selected_candidates = self._diversify_documents(ranked_candidates, request.top_k)
+        rerank_started = time.perf_counter()
+        if self.rerank:
+            pool = self._best_chunk_per_article(ranked_candidates, RERANK_POOL)
+            selected_candidates = self._reranked(request.query, pool)[: request.top_k]
+        else:
+            selected_candidates = self._best_chunk_per_article(ranked_candidates, request.top_k)
+        rerank_ms = self._elapsed_ms(rerank_started)
         results = [
             self._to_retrieved_chunk(candidate)
             for candidate in selected_candidates
@@ -61,11 +73,12 @@ class SearchService:
             metrics=RetrievalMetrics(
                 embedding_ms=embedding_ms,
                 retrieval_ms=retrieval_ms,
+                rerank_ms=rerank_ms,
                 total_ms=self._elapsed_ms(started),
             ),
         )
 
-    def _standard_candidates(
+    def _candidates(
         self,
         request: SearchRequest,
         query_embedding: list[float] | None,
@@ -86,38 +99,6 @@ class SearchService:
                     candidates[str(candidate.chunk.id)] = candidate
 
         return list(candidates.values())
-
-    def _source_balanced_candidates(
-        self,
-        request: SearchRequest,
-        query_embedding: list[float] | None,
-    ) -> list[Candidate]:
-        sources = request.source_names or self._available_sources(request.include_contextual)
-        if not sources:
-            return self._standard_candidates(request, query_embedding)
-
-        merged: dict[str, Candidate] = {}
-        per_source_k = max(2, min(6, request.top_k))
-        for source in sources:
-            source_request = request.model_copy(
-                update={
-                    "source_names": [source],
-                    "top_k": per_source_k,
-                    "retrieval_strategy": "standard",
-                }
-            )
-            for candidate in self._standard_candidates(source_request, query_embedding):
-                existing = merged.get(str(candidate.chunk.id))
-                if existing:
-                    existing.vector_similarity = max_optional(
-                        existing.vector_similarity,
-                        candidate.vector_similarity,
-                    )
-                    existing.keyword_score = max_optional(existing.keyword_score, candidate.keyword_score)
-                else:
-                    merged[str(candidate.chunk.id)] = candidate
-
-        return list(merged.values())
 
     def _vector_candidates(
         self,
@@ -142,151 +123,86 @@ class SearchService:
                 chunk=chunk,
                 document=document,
                 vector_similarity=round(1 - float(row_distance), 4),
-                recency_score=self._recency_score(document),
             )
             for chunk, document, row_distance in rows
         ]
 
     def _keyword_candidates(self, request: SearchRequest, limit: int) -> list[Candidate]:
-        terms = self._keyword_terms(request.query)
-        if not terms:
-            return []
-
+        """Postgres full-text search: stemmed words, English stop words dropped, ranked by
+        how often and how close together the question's words appear (ts_rank_cd)."""
+        # plainto_tsquery requires every word ("&"); natural questions rarely match all of them,
+        # so any word may match ("|") and the ranking sorts out the rest.
+        any_word = func.replace(cast(func.plainto_tsquery(ENGLISH, request.query), Text), "&", "|")
+        query = cast(any_word, TSQUERY)
+        rank = func.ts_rank_cd(Chunk.search_vector, query)
         stmt = self._apply_filters(
-            select(Chunk, Document).join(Document, Chunk.document_id == Document.id),
+            select(Chunk, Document, rank.label("rank"))
+            .join(Document, Chunk.document_id == Document.id)
+            .where(Chunk.search_vector.op("@@")(query))
+            .order_by(rank.desc())
+            .limit(limit),
             request,
         )
-
-        candidates: list[Candidate] = []
-        for chunk, document in self.db.execute(stmt).all():
-            score = self._keyword_match_score(
-                request.query,
-                terms,
-                str(document.title or ""),
-                str(chunk.content or ""),
-            )
-            if score == 0:
-                continue
-
-            candidates.append(
-                Candidate(
-                    chunk=chunk,
-                    document=document,
-                    keyword_score=round(score, 4),
-                    recency_score=self._recency_score(document),
-                )
-            )
-
-        return sorted(candidates, key=lambda candidate: candidate.keyword_score or 0, reverse=True)[
-            :limit
+        return [
+            Candidate(chunk=chunk, document=document, keyword_score=round(float(score), 4))
+            for chunk, document, score in self.db.execute(stmt).all()
         ]
-
-    def _keyword_terms(self, query: str) -> list[str]:
-        stop_words = {
-            "about",
-            "across",
-            "all",
-            "and",
-            "are",
-            "best",
-            "compare",
-            "changed",
-            "change",
-            "candidate",
-            "docs",
-            "documents",
-            "did",
-            "does",
-            "for",
-            "from",
-            "how",
-            "mentioning",
-            "principal",
-            "published",
-            "release",
-            "releases",
-            "show",
-            "the",
-            "update",
-            "updates",
-            "what",
-            "when",
-            "where",
-            "which",
-            "with",
-            "work",
-            "would",
-        }
-        terms = [
-            {
-                "fixed": "fix",
-                "fixes": "fix",
-                "fixing": "fix",
-            }.get(term, term)
-            for term in re.findall(r"[a-z0-9+]+", self._normalize_keyword_text(query))
-            if len(term) > 2 and term not in stop_words
-        ]
-        return list(dict.fromkeys(terms))
-
-    def _normalize_keyword_text(self, value: str) -> str:
-        normalized = re.sub(r"[-_/]+", " ", value.lower())
-        return " ".join(normalized.split())
-
-    def _keyword_match_score(
-        self,
-        query: str,
-        terms: list[str],
-        title: str,
-        content: str,
-    ) -> float:
-        if not terms:
-            return 0
-        normalized_title = self._normalize_keyword_text(title)
-        normalized_content = self._normalize_keyword_text(content)
-        title_matches = sum(term in normalized_title for term in terms)
-        content_matches = sum(term in normalized_content for term in terms)
-        phrase = self._normalize_keyword_text(query)
-        phrase_bonus = 0.5 if phrase in f"{normalized_title}\n{normalized_content}" else 0
-        # Title matches are strong document-identity evidence. Counting them
-        # separately prevents long changelogs from outranking a sparse exact release
-        # merely because the changelog repeats more generic query terms.
-        return round(
-            (content_matches / len(terms))
-            + (title_matches / len(terms))
-            + phrase_bonus,
-            4,
-        )
 
     def _rank_candidates(self, candidates: list[Candidate], search_mode: str) -> list[Candidate]:
         max_keyword = max((candidate.keyword_score or 0 for candidate in candidates), default=0)
-
-        def score(candidate: Candidate) -> float:
-            vector_score = candidate.vector_similarity or 0
-            keyword_score = 0
+        for candidate in candidates:
             if max_keyword > 0 and candidate.keyword_score is not None:
-                keyword_score = candidate.keyword_score / max_keyword
-            candidate.keyword_normalized = round(keyword_score, 4)
+                candidate.keyword_normalized = round(candidate.keyword_score / max_keyword, 4)
 
-            if search_mode == "vector":
-                candidate.combined_score = vector_score
-                return candidate.combined_score
-            if search_mode == "keyword":
-                candidate.combined_score = keyword_score
-                return candidate.combined_score
-            candidate.combined_score = (
-                (0.60 * vector_score)
-                + (0.25 * keyword_score)
-                + (0.15 * candidate.recency_score)
+        if search_mode == "vector":
+            for candidate in candidates:
+                candidate.combined_score = candidate.vector_similarity or 0
+        elif search_mode == "keyword":
+            for candidate in candidates:
+                candidate.combined_score = candidate.keyword_normalized or 0
+        else:
+            self._reciprocal_rank_fusion(candidates)
+        return sorted(candidates, key=lambda candidate: candidate.combined_score, reverse=True)
+
+    def _reciprocal_rank_fusion(self, candidates: list[Candidate], k: int = 60) -> None:
+        """Score each chunk by its positions in the vector and keyword rankings: the sum of
+        weight / (k + rank) over the rankings it appears in. Ranks, unlike raw scores, are on the
+        same scale in both lists, so neither side outweighs the other by having a wider spread.
+        Vector rank counts 1.5x: it is the stronger retriever, and 1.5 scored best of 1, 1.5,
+        2 and 3 (docs/EVALUATION.md)."""
+        for candidate in candidates:
+            candidate.combined_score = 0
+        for weight, score_of in (
+            (1.5, lambda candidate: candidate.vector_similarity),
+            (1.0, lambda candidate: candidate.keyword_score),
+        ):
+            found = [candidate for candidate in candidates if score_of(candidate) is not None]
+            for rank, candidate in enumerate(sorted(found, key=score_of, reverse=True), start=1):
+                candidate.combined_score += weight / (k + rank)
+
+    def _reranked(self, query: str, pool: list[Candidate]) -> list[Candidate]:
+        """The pool sorted by the model's grade, fused rank breaking ties. If the model call
+        fails, the fused order stands: a slower, worse answer beats no answer."""
+        if len(pool) < 2:
+            return pool
+        try:
+            grades = grade_results(
+                query, [(candidate.document.title or "", candidate.chunk.content) for candidate in pool]
             )
-            return candidate.combined_score
-
-        return sorted(candidates, key=score, reverse=True)
+        except Exception as error:
+            log_event(logger, "rerank_failed", level=logging.WARNING, error=str(error))
+            return pool
+        order = sorted(range(len(pool)), key=lambda index: -grades[index])
+        return [pool[index] for index in order]
 
     def _to_retrieved_chunk(self, candidate: Candidate) -> RetrievedChunk:
-        keyword_score = candidate.keyword_normalized or 0
-        display_score = candidate.vector_similarity if candidate.vector_similarity is not None else keyword_score
-        if candidate.vector_similarity is not None and candidate.keyword_score is not None:
-            display_score = candidate.combined_score
+        # The fused score is a rank-based number around 0.03, so the shown similarity (and the
+        # Ask threshold on it) stays the vector similarity when there is one.
+        display_score = (
+            candidate.vector_similarity
+            if candidate.vector_similarity is not None
+            else candidate.keyword_normalized or 0
+        )
 
         return RetrievedChunk(
             chunk_id=str(candidate.chunk.id),
@@ -299,10 +215,9 @@ class SearchService:
             chunk_index=candidate.chunk.chunk_index,
             vector_similarity=candidate.vector_similarity,
             keyword_score=candidate.keyword_score,
-            combined_score=round(candidate.combined_score, 4),
-            recency_score=round(candidate.recency_score, 4),
+            combined_score=round(candidate.combined_score, 6),
             published_at=candidate.document.published_at,
-            tool=source_attribute(candidate.document.source_name, "tool"),
+            tool=get_source(candidate.document.source_name).tool,
             event_types=list(candidate.document.event_types or []),
             relevance_tier=candidate.document.relevance_tier,
         )
@@ -324,7 +239,7 @@ class SearchService:
         if request.source_types:
             stmt = stmt.where(
                 Document.source_name.in_(
-                    source_slugs_with("source_type", request.source_types, "official-release")
+                    source_slugs_with("source_type", request.source_types)
                 )
             )
         if request.published_after:
@@ -333,41 +248,16 @@ class SearchService:
             stmt = stmt.where(Document.published_at <= self._naive_utc(request.published_before))
         return stmt
 
-    def _recency_score(self, document: Document) -> float:
-        if not document.published_at:
-            return 0
-        published = document.published_at
-        if published.tzinfo is None:
-            published = published.replace(tzinfo=timezone.utc)
-        age_days = max(0.0, (datetime.now(timezone.utc) - published).total_seconds() / 86400)
-        return round(math.exp(-age_days / 21), 4)
-
     def _naive_utc(self, value: datetime) -> datetime:
         if value.tzinfo is not None:
             value = value.astimezone(timezone.utc).replace(tzinfo=None)
         return value
 
-    def _available_sources(self, include_contextual: bool = False) -> list[str]:
-        return list(
-            self.db.scalars(
-                select(Document.source_name)
-                .where(
-                    visible_article_clause(
-                        include_contextual=include_contextual,
-                    )
-                )
-                .distinct()
-            ).all()
-        )
-
-    def _diversify_documents(
-        self,
-        candidates: list[Candidate],
-        limit: int,
-        max_per_document: int = 2,
-    ) -> list[Candidate]:
+    def _best_chunk_per_article(self, candidates: list[Candidate], limit: int) -> list[Candidate]:
+        """The highest-ranked chunk of each article, so `limit` results are `limit` articles.
+        Two chunks per article showed only ~4.2 articles in 6 results (docs/EVALUATION.md)."""
         selected: list[Candidate] = []
-        counts: dict[str, int] = {}
+        seen: set[str] = set()
         documents_with_substantive_chunks = {
             str(candidate.document.id)
             for candidate in candidates
@@ -375,31 +265,22 @@ class SearchService:
         }
         for candidate in candidates:
             document_id = str(candidate.document.id)
-            if (
+            if document_id in seen or (
                 document_id in documents_with_substantive_chunks
                 and self._is_title_only_candidate(candidate)
             ):
                 continue
-            if counts.get(document_id, 0) >= max_per_document:
-                continue
             selected.append(candidate)
-            counts[document_id] = counts.get(document_id, 0) + 1
+            seen.add(document_id)
             if len(selected) == limit:
                 break
         return selected
 
     def _is_title_only_candidate(self, candidate: Candidate) -> bool:
-        title = self._normalize_keyword_text(candidate.document.title or "")
-        content = self._normalize_keyword_text(candidate.chunk.content or "")
+        title = " ".join((candidate.document.title or "").lower().split())
+        content = " ".join((candidate.chunk.content or "").lower().split())
         return bool(title and content == title)
 
     def _elapsed_ms(self, started: float) -> int:
         return int((time.perf_counter() - started) * 1000)
 
-
-def max_optional(left: float | None, right: float | None) -> float | None:
-    if left is None:
-        return right
-    if right is None:
-        return left
-    return max(left, right)
