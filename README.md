@@ -11,7 +11,7 @@ Official feeds -> normalize -> deduplicate -> summarize + categorize
                                                      |
 Article feed <- time/facet query <- ranked stories   |
                                                      |
-Question -> filtered hybrid retrieval -> original evidence -> cited answer
+Question -> filtered hybrid retrieval -> LLM reranking -> original evidence -> cited answer
 ```
 
 ## MVP
@@ -24,7 +24,8 @@ Question -> filtered hybrid retrieval -> original evidence -> cited answer
 - `24 hours`, `7 days`, `30 days`, and `All` dashboard windows
 - Tool, topic, event, source-type, and source filters
 - Deterministic recency and source-quality ranking
-- Vector, keyword, and recency-aware hybrid RAG retrieval
+- Hybrid RAG retrieval: vector and keyword results merged by rank, one result per article, then reranked by an LLM
+- Search quality (nDCG@6) raised from 0.59 to 0.78 on a 39-question test set ([results](docs/EVALUATION.md))
 - Answers restricted to the selected update window
 - Used citations separated from all retrieved evidence
 - Retrieval latency, token, and cost diagnostics
@@ -71,6 +72,6 @@ Use the local database URL from `.env.example` when working locally.
 - [Architecture](docs/ARCHITECTURE.md): how an article flows, the layers, and where each file lives
 - [Data sources](docs/DATA_SOURCES.md): which sources count and how they are configured
 - [Decisions](docs/DECISIONS.md): why things are the way they are
-- [Evaluation](docs/EVALUATION.md): checks to build the next evaluation from
+- [Evaluation](docs/EVALUATION.md): how search and answers are scored, with results and known limits
 - Runbooks in `docs/runbooks/`: [collection](docs/runbooks/COLLECTION_RUNBOOK.md), [EC2 runtime](docs/runbooks/EC2_RUNTIME_RUNBOOK.md), [observability](docs/runbooks/OBSERVABILITY_RUNBOOK.md), [AWS observability](docs/runbooks/AWS_OBSERVABILITY_RUNBOOK.md)
 - [Terraform](infra/terraform/README.md)
